@@ -58,6 +58,13 @@ import 'package:nyx/features/memory/domain/models/memory_summary_draft.dart';
 import 'package:nyx/features/memory/domain/repositories/memory_repository.dart';
 import 'package:nyx/features/memory/domain/services/chat_memory_note.dart';
 import 'package:nyx/features/loregraph/domain/lore_recall.dart';
+import 'package:nyx/features/integrations/data/agent_tool_registry.dart';
+import 'package:nyx/features/copies/data/chat_copy_store.dart';
+import 'package:nyx/features/copies/domain/services/copy_patch.dart';
+import 'package:nyx/features/integrations/data/integration_store.dart';
+import 'package:nyx/features/integrations/domain/models/agent_tool.dart';
+import 'package:nyx/features/pricing/data/chat_usage_ledger.dart';
+import 'package:nyx/features/pricing/domain/models/model_price.dart';
 import '../../domain/services/chat_memory_recall.dart';
 import 'package:nyx/features/memory/domain/services/memory_recall_injector.dart';
 import 'package:nyx/features/memory/domain/services/memory_vector_indexer.dart';
@@ -156,6 +163,7 @@ import '../../data/services/chat_table_extraction_source.dart';
 import '../services/chat_auto_summary_scheduler.dart';
 import '../services/chat_compaction_scheduler.dart';
 import '../services/chat_world_map_scheduler.dart';
+import '../services/chat_copy_evolve_scheduler.dart';
 import '../services/session_operation_coordinator.dart';
 
 part 'chat_card_generation_authorization.dart';
@@ -491,6 +499,26 @@ final class ChatViewModel extends _ChatViewModelBase
     memory: _memory,
     tables: _tables,
   );
+  late final copies = ChatCopyEvolveScheduler(
+    connections: _connections,
+    generation: _runner.repository,
+    resources: resources,
+    tokenizerProvider: _tokenizerProvider,
+    session: () => currentSession,
+    captureSettings: captureSettings,
+    isSettingsCurrent: isSettingsCurrent,
+    isIdle: () =>
+        _operationRecovery == null &&
+        _memorySummary == null &&
+        !autoSummary.running &&
+        !compaction.running &&
+        !worldMap.running &&
+        canChangeModel,
+    persist: (session) {
+      _changed(session);
+      return _trackWrite(_persistence.save(session));
+    },
+  );
   final Map<String, Future<bool>> _acceptanceSaves = {};
   final Map<String, Future<bool>> _pluginGrantSaves = {};
   final Set<Future<void>> _inFlightWrites = {};
@@ -751,6 +779,7 @@ final class ChatViewModel extends _ChatViewModelBase
     await autoSummary.cancelAndWait();
     await compaction.cancelAndWait();
     await worldMap.cancelAndWait();
+    copies.cancel();
     final operation = _trackWrite(_persistence.delete(session));
     _notify();
     final deleted = await operation;
@@ -1687,6 +1716,30 @@ final class ChatViewModel extends _ChatViewModelBase
 
   void _cancelStreamingNotify() => _streamingNotify.cancel();
 
+  /// 把每轮（含工具循环各轮）服务商报告的 Token 用量累加到本回合账本。
+  void _recordUsageMetrics(ChatGenerationAttempt attempt, ChatUsageMetrics metrics) {
+    final turnId = attempt.turnId;
+    if (turnId == null || turnId.isEmpty || !metrics.reported) return;
+    final ledger = ChatUsageLedger.instance;
+    final previous = ledger.callForTurn(attempt.session.id, turnId);
+    final merged = previous == null
+        ? metrics
+        : ChatUsageMetrics(
+            modelId: metrics.modelId,
+            inputTokens: previous.inputTokens + metrics.inputTokens,
+            outputTokens: previous.outputTokens + metrics.outputTokens,
+            cachedTokens: previous.cachedTokens + metrics.cachedTokens,
+            cacheWriteTokens: previous.cacheWriteTokens + metrics.cacheWriteTokens,
+            totalTokens: previous.totalTokens + metrics.totalTokens,
+            reported: true,
+          );
+    ledger.record(
+      sessionId: attempt.session.id,
+      turnId: turnId,
+      metrics: merged,
+    );
+  }
+
   void _scheduleStreamingNotify() => _streamingNotify.schedule();
 
   void _notify({bool draftOnly = false}) {
@@ -1753,6 +1806,7 @@ final class ChatViewModel extends _ChatViewModelBase
     autoSummary.schedule();
     compaction.schedule();
     worldMap.scheduleIfSilent();
+    copies.schedule();
   }
 
   void setDraft(String value) {
@@ -1846,6 +1900,7 @@ final class ChatViewModel extends _ChatViewModelBase
     _generation._stopAll(notify: false, persist: false);
     _settings._cancelMemorySummary();
     worldMap.cancel();
+    copies.cancel();
     _recoveredOpsSession = null;
     _operationRecovery = null;
     _waitingForReplyProjection = false;
@@ -1904,6 +1959,7 @@ final class ChatViewModel extends _ChatViewModelBase
     _generation._stopAll(notify: false, persist: false);
     _settings._cancelMemorySummary();
     worldMap.cancel();
+    copies.cancel();
     _notifyOutsideBuild();
   }
 
@@ -1962,6 +2018,7 @@ final class ChatViewModel extends _ChatViewModelBase
     autoSummary.dispose();
     compaction.dispose();
     worldMap.dispose();
+    copies.dispose();
     _nativeRuleNotices.dispose();
     super.dispose();
   }

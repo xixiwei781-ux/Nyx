@@ -5,6 +5,8 @@ import 'package:nyx/features/memory/domain/models/memory_entry.dart';
 import 'package:nyx/features/memory/domain/repositories/memory_repository.dart';
 
 import '../../stories/domain/models/chat_session.dart';
+import 'package:nyx/features/copies/data/chat_copy_store.dart';
+import 'package:nyx/features/copies/domain/services/copy_patch.dart';
 import '../data/lore_store.dart';
 import 'lore_models.dart';
 
@@ -196,7 +198,12 @@ abstract final class LoreRecall {
       }
     }
 
-    final libraries = store.document.mountedLibraries(session.id);
+    var libraries = store.document.mountedLibraries(session.id);
+    await ChatCopyStore.instance.ensureLoaded();
+    libraries = applyLoreCopies(
+      libraries,
+      ChatCopyStore.instance.docFor(session.id),
+    );
     if (libraries.isNotEmpty) {
       final text = _librarySection(
         libraries: libraries,

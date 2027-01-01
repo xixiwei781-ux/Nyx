@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nyx/app/theme/nyx_theme.dart';
 import 'package:nyx/core/l10n/nyx_strings.dart';
 
+import '../../domain/models/model_capability.dart';
 import '../../domain/models/model_configuration.dart';
 import '../../domain/models/model_reference.dart';
 import '../../domain/models/model_target.dart';
@@ -15,6 +16,8 @@ final class ModelChoice<T> {
     this.providerId,
     this.keyValue,
     this.isGroup = false,
+    this.badges = const [],
+    this.capabilities = const {},
   });
   final T value;
   final String label;
@@ -22,6 +25,10 @@ final class ModelChoice<T> {
   final String? providerId;
   final String? keyValue;
   final bool isGroup;
+
+  /// 模型能力标签（聊天 / 语音 / 语音识别 / 生图 / 向量化 / 决策）。
+  final List<String> badges;
+  final Set<ModelCapability> capabilities;
   bool matches(String query) =>
       '$source $label'.toLowerCase().contains(query.trim().toLowerCase());
 }
@@ -36,6 +43,10 @@ List<ModelChoice<ModelReference>> configuredModels(
         label: id,
         source: provider.name,
         providerId: provider.id,
+        capabilities: ModelCapabilityClassifier.classify(
+          id,
+          providerName: provider.name,
+        ),
       ),
 ];
 
@@ -58,6 +69,7 @@ List<ModelChoice<ModelTarget>> configuredTargets(
       source: choice.source,
       providerId: choice.providerId,
       keyValue: choice.keyValue,
+      capabilities: choice.capabilities,
     ),
 ];
 
@@ -121,6 +133,15 @@ class ModelChoiceTile<T> extends StatelessWidget {
   final String? clearActionLabel;
   final VoidCallback? onConfigure;
   final bool hasCustomConfig;
+
+  List<String> _resolvedBadges(BuildContext context) {
+    if (choice.badges.isNotEmpty) return choice.badges;
+    if (choice.capabilities.isEmpty) return const [];
+    return [
+      for (final cap in ModelCapabilityClassifier.ordered(choice.capabilities))
+        NyxStrings.tr(context, cap.labelZh, cap.labelEn),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -215,18 +236,36 @@ class ModelChoiceTile<T> extends StatelessWidget {
                 ],
               )
             : titleText,
-        subtitle: resolvedSubtitle != null
-            ? Text(
-                resolvedSubtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: subtitleText != null
-                    ? theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      )
-                    : null,
-              )
-            : null,
+        subtitle: resolvedSubtitle == null &&
+                _resolvedBadges(context).isEmpty
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  if (resolvedSubtitle != null)
+                    Text(
+                      resolvedSubtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: subtitleText != null
+                          ? theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            )
+                          : null,
+                    ),
+                  if (_resolvedBadges(context).isNotEmpty)
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: [
+                        for (final badge in _resolvedBadges(context))
+                          ModelStatusBadge(label: badge),
+                      ],
+                    ),
+                ],
+              ),
         leading: multiple
             ? Icon(
                 selected

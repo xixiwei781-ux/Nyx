@@ -5,6 +5,7 @@ import 'package:nyx/domain/models/sampling_parameters.dart';
 import 'package:nyx/features/model_settings/domain/models/model_execution_plan.dart';
 import 'package:nyx/features/model_settings/domain/models/model_reference.dart';
 import 'package:nyx/features/model_settings/domain/models/model_routing_group.dart';
+import 'package:nyx/features/plugins/domain/models/nyx_generation_options.dart';
 
 import '../models/chat_failure.dart';
 import '../models/chat_generation_event.dart';
@@ -26,6 +27,7 @@ final class ChatRouteExecutor {
     Future<List<ChatMessage>> Function(ModelExecutionCandidate candidate)?
         prepareMessages,
     SamplingParameters sampling = const SamplingParameters(),
+    NyxGenerationOptions? options,
   }) => _RoutedGeneration(
     repository,
     plan,
@@ -34,6 +36,7 @@ final class ChatRouteExecutor {
     isCurrent,
     onAttempts,
     prepareMessages,
+    options,
   );
 }
 
@@ -46,6 +49,7 @@ final class _RoutedGeneration implements ChatGeneration {
     this._isCurrent,
     this._onAttempts,
     this._prepareMessages,
+    this._options,
   ) : _messages = List.unmodifiable(messages) {
     _controller = StreamController<ChatGenerationEvent>(
       sync: true,
@@ -74,6 +78,7 @@ final class _RoutedGeneration implements ChatGeneration {
   final void Function(List<ChatRouteAttempt>) _onAttempts;
   final Future<List<ChatMessage>> Function(ModelExecutionCandidate)?
       _prepareMessages;
+  final NyxGenerationOptions? _options;
   final List<ChatRouteAttempt> _attempts = [];
   final Set<ModelReference> _tried = {};
   final Stopwatch _elapsed = Stopwatch();
@@ -191,6 +196,7 @@ final class _RoutedGeneration implements ChatGeneration {
         connection: candidate.connection,
         messages: messages,
         sampling: _sampling,
+        options: _options,
       );
       if (!_active || identity != _identity) {
         operation.cancel();
@@ -223,14 +229,16 @@ final class _RoutedGeneration implements ChatGeneration {
       _hasText |= event.text.trim().isNotEmpty;
     }
     if (event is ChatCompleted) {
-      final kind = !_hasText
+      // 只有工具调用、没有正文的回复同样是有效结果。
+      final hasOutput = _hasText || event.toolCalls.isNotEmpty;
+      final kind = !hasOutput
           ? ChatFailureKind.emptyResponse
           : switch (event.reason) {
               ChatFinishReason.stop => null,
               ChatFinishReason.length => ChatFailureKind.length,
               ChatFinishReason.contentFilter => ChatFailureKind.contentFilter,
             };
-      final result = !_hasText
+      final result = !hasOutput
           ? ChatRouteResult.failed
           : event.reason == ChatFinishReason.stop
           ? ChatRouteResult.complete

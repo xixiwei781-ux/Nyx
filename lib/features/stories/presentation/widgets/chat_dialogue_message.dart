@@ -21,6 +21,9 @@ import 'package:nyx/features/plugins/presentation/widgets/plugin_extension_views
 import 'package:nyx/features/plugins/presentation/widgets/plugin_slot_host.dart';
 import 'package:nyx/features/image_generation/presentation/widgets/chat_message_generated_images.dart';
 import 'package:nyx/features/image_generation/presentation/widgets/image_generation_scope.dart';
+import 'package:nyx/features/pricing/data/chat_usage_ledger.dart';
+import 'package:nyx/features/pricing/data/pricing_store.dart';
+import 'package:nyx/features/pricing/domain/services/usage_cost.dart';
 
 import '../../domain/models/chat_bookmark.dart';
 import '../../domain/models/chat_message_visibility.dart';
@@ -122,6 +125,8 @@ class ChatDialogueMessage extends StatelessWidget {
     this.isStreaming = false,
     this.nonStreaming = false,
     this.hasInlineCardSlot = false,
+    this.usageSessionId,
+    this.usageTurnId,
   });
 
   final String body;
@@ -164,6 +169,10 @@ class ChatDialogueMessage extends StatelessWidget {
   final bool isStreaming;
   final bool nonStreaming;
   final bool hasInlineCardSlot;
+
+  /// 本轮用量（Token / 缓存命中 / 费用）所属的会话与回合；仅助手消息提供。
+  final String? usageSessionId;
+  final String? usageTurnId;
 
   String get speakerLabel => speakerLabelFor();
 
@@ -669,6 +678,16 @@ class ChatDialogueMessage extends StatelessWidget {
                       );
                     },
                   ),
+                if (!isUser &&
+                    !isHidden &&
+                    !isFolded &&
+                    !isStreaming &&
+                    usageSessionId != null &&
+                    usageTurnId != null)
+                  _TurnUsageLine(
+                    sessionId: usageSessionId!,
+                    turnId: usageTurnId!,
+                  ),
                 if (isStreaming &&
                     visibleBody.isEmpty &&
                     !isHidden &&
@@ -1006,3 +1025,41 @@ class ChatDialogueMessage extends StatelessWidget {
 }
 
 // 分页可在气泡实际宽度内换行，不缩小触控区或挤压备选计数。
+
+
+/// 每轮回复下方的紧凑用量行：输入 / 缓存命中率 / 未命中 / 输出 / 费用。
+class _TurnUsageLine extends StatelessWidget {
+  const _TurnUsageLine({required this.sessionId, required this.turnId});
+
+  final String sessionId;
+  final String turnId;
+
+  @override
+  Widget build(BuildContext context) {
+    final nyx = context.nyx;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ChatUsageLedger.instance,
+        PricingStore.instance,
+      ]),
+      builder: (context, _) {
+        final call = ChatUsageLedger.instance.callForTurn(sessionId, turnId);
+        if (call == null) return const SizedBox.shrink();
+        final text = describeCallUsage(call, PricingStore.instance);
+        return Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2, right: 2),
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: nyx.muted,
+              fontSize: 10.5,
+              height: 1.3,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

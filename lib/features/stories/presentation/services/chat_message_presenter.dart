@@ -132,6 +132,8 @@ List<Widget> presentChatMessages({
       nonStreaming: nonStreaming,
       hasInlineCardSlot:
           hasInlineCardSlot && visibility != ChatMessageVisibility.hidden,
+      usageSessionId: sessionId,
+      usageTurnId: isUser ? null : turnId,
       batchSelected: batchSelectedKeys.contains(batchKey),
       onToggleBatchSelect:
           onToggleBatchSelect != null && target != null && !isStreaming

@@ -4,11 +4,7 @@ import 'package:nyx/core/l10n/nyx_strings.dart';
 import 'package:nyx/core/theme/nyx_icons.dart';
 import 'package:nyx/core/widgets/nyx_page_scaffold.dart';
 import 'package:nyx/features/appearance/domain/models/appearance_defaults.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../domain/services/app_update_checker.dart';
-import '../../domain/services/app_update_downloader.dart';
-import '../../domain/services/app_update_installer.dart';
 
 /// A secondary route; returning keeps the character page and search intact.
 class SettingsPage extends StatelessWidget {
@@ -24,6 +20,8 @@ class SettingsPage extends StatelessWidget {
     this.onOpenTrash,
     this.onOpenStorage,
     this.onOpenUsageStats,
+    this.onOpenIntegrations,
+    this.onOpenPricing,
     this.onOpenOfflineSpeech,
     this.onOpenOnboarding,
     this.sendKey = defaultChatSendKey,
@@ -38,7 +36,6 @@ class SettingsPage extends StatelessWidget {
     this.onConfirmBeforeDeleteChanged,
     this.smoothPriority = defaultSmoothPriority,
     this.onSmoothPriorityChanged,
-    this.onCheckUpdate,
   });
 
   final ThemeMode themeMode;
@@ -53,6 +50,8 @@ class SettingsPage extends StatelessWidget {
   final VoidCallback? onOpenTrash;
   final VoidCallback? onOpenStorage;
   final VoidCallback? onOpenUsageStats;
+  final VoidCallback? onOpenIntegrations;
+  final VoidCallback? onOpenPricing;
   final VoidCallback? onOpenOfflineSpeech;
   final VoidCallback? onOpenOnboarding;
   final ChatSendKey sendKey;
@@ -69,7 +68,6 @@ class SettingsPage extends StatelessWidget {
   final ValueChanged<bool>? onConfirmBeforeDeleteChanged;
   final bool smoothPriority;
   final ValueChanged<bool>? onSmoothPriorityChanged;
-  final VoidCallback? onCheckUpdate;
 
   static String sendKeyLabel(ChatSendKey key, [NyxStrings? s]) => switch (key) {
     ChatSendKey.newline => s?.settingsSendKeyNewline ?? '回车换行',
@@ -400,6 +398,8 @@ class SettingsPage extends StatelessWidget {
                     openTrash != null ||
                     onOpenStorage != null ||
                     onOpenUsageStats != null ||
+                    onOpenIntegrations != null ||
+                    onOpenPricing != null ||
                     onOpenOfflineSpeech != null) ...[
                   const SizedBox(height: 20),
                   _SettingsSectionHeader(title: s.settingsDataAndTools),
@@ -500,6 +500,63 @@ class SettingsPage extends StatelessWidget {
                             onTap: onOpenUsageStats,
                           ),
                         ],
+                        if (onOpenIntegrations != null) ...[
+                          if (onOpenUsageStats != null ||
+                              onOpenBackup != null ||
+                              openTrash != null ||
+                              onOpenStorage != null)
+                            const Divider(height: 1, indent: 52),
+                          ListTile(
+                            key: const Key('settings-integrations'),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            leading: Icon(
+                              Icons.travel_explore_rounded,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            title: Text(
+                              s.text('网络搜索与 MCP', 'Web Search & MCP'),
+                            ),
+                            subtitle: Text(
+                              s.text(
+                                '搜索 API、MCP 服务器与模型工具调用',
+                                'Search API, MCP servers & model tools',
+                              ),
+                            ),
+                            trailing: const Icon(NyxIcons.chevronRight),
+                            onTap: onOpenIntegrations,
+                          ),
+                        ],
+                        if (onOpenPricing != null) ...[
+                          if (onOpenUsageStats != null ||
+                              onOpenBackup != null ||
+                              openTrash != null ||
+                              onOpenStorage != null ||
+                              onOpenIntegrations != null)
+                            const Divider(height: 1, indent: 52),
+                          ListTile(
+                            key: const Key('settings-pricing'),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            leading: Icon(
+                              Icons.price_change_outlined,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            title: Text(s.text('模型价格表', 'Model Pricing')),
+                            subtitle: Text(
+                              s.text(
+                                '配置每百万 Token 价格，统计每轮与整段对话费用',
+                                'Set per-million prices and track turn & chat cost',
+                              ),
+                            ),
+                            trailing: const Icon(NyxIcons.chevronRight),
+                            onTap: onOpenPricing,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -553,445 +610,9 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 24),
-                Align(
-                  alignment: Alignment.center,
-                  child: _UpdateCheckEntry(onCheckUpdate: onCheckUpdate),
-                ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UpdateCheckEntry extends StatefulWidget {
-  const _UpdateCheckEntry({this.onCheckUpdate});
-
-  final VoidCallback? onCheckUpdate;
-
-  @override
-  State<_UpdateCheckEntry> createState() => _UpdateCheckEntryState();
-}
-
-class _UpdateCheckEntryState extends State<_UpdateCheckEntry> {
-  final _downloader = AppUpdateDownloader();
-  Future<AppUpdateInfo>? _future;
-  late final Future<AppInstalledVersion?> _installedVersion =
-      AppUpdateInstaller.installedVersion().catchError((Object _) => null);
-  bool _visible = false;
-  bool _downloading = false;
-  bool _installing = false;
-  AppUpdateDownloadProgress _progress = const AppUpdateDownloadProgress();
-  String? _downloadedPath;
-  String? _actionError;
-  int _operation = 0;
-
-  void _check() {
-    if (widget.onCheckUpdate != null) {
-      widget.onCheckUpdate!();
-      return;
-    }
-    _operation++;
-    _downloader.cancel();
-    setState(() {
-      _visible = true;
-      _future = AppUpdateChecker.check();
-      _downloading = false;
-      _installing = false;
-      _progress = const AppUpdateDownloadProgress();
-      _downloadedPath = null;
-      _actionError = null;
-    });
-  }
-
-  void _hide() {
-    _operation++;
-    _downloader.cancel();
-    setState(() {
-      _visible = false;
-      _future = null;
-      _downloading = false;
-      _installing = false;
-      _downloadedPath = null;
-      _actionError = null;
-    });
-  }
-
-  Future<void> _startDownload(AppUpdateInfo info) async {
-    if (_downloading || _installing) return;
-    final url = info.apkDownloadUrl;
-    final expectedSha256 = info.apkSha256;
-    final expectedSize = info.apkSize;
-    if (url == null || expectedSha256 == null || expectedSize == null) {
-      return;
-    }
-    final operation = ++_operation;
-    setState(() {
-      _downloading = true;
-      _actionError = null;
-      _progress = const AppUpdateDownloadProgress();
-    });
-    try {
-      final file = await _downloader.download(
-        url,
-        expectedSize: expectedSize,
-        expectedSha256: expectedSha256,
-        onProgress: (progress) {
-          if (!mounted || operation != _operation) return;
-          setState(() => _progress = progress);
-        },
-      );
-      if (!mounted || operation != _operation) return;
-      setState(() {
-        _downloading = false;
-        _downloadedPath = file.path;
-      });
-      await _install(file.path, expectedVersion: info.latestVersion);
-    } on AppUpdateDownloadException catch (error) {
-      if (!mounted || operation != _operation) return;
-      setState(() {
-        _downloading = false;
-        _actionError = error.message;
-      });
-    }
-  }
-
-  Future<void> _install(String path, {required String expectedVersion}) async {
-    final operation = _operation;
-    bool canLaunch() =>
-        mounted &&
-        operation == _operation &&
-        ModalRoute.isCurrentOf(context) == true &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    if (_installing || !canLaunch()) return;
-    setState(() {
-      _installing = true;
-      _actionError = null;
-    });
-    try {
-      final launched = await AppUpdateInstaller.install(
-        path,
-        expectedVersion: expectedVersion,
-        canLaunch: canLaunch,
-      );
-      if (!launched && mounted && operation == _operation) {
-        setState(() => _installing = false);
-      }
-    } on AppUpdateInstallException catch (error) {
-      if (!mounted || operation != _operation) return;
-      setState(() {
-        _installing = false;
-        _actionError = error.message;
-        if (error.code == 'invalid_apk' || error.code == 'not_found') {
-          _downloadedPath = null;
-        }
-      });
-      return;
-    }
-    if (mounted && operation == _operation) {
-      setState(() => _installing = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    _operation++;
-    _downloader.cancel();
-    super.dispose();
-  }
-
-  static String _plainReleaseNotes(String raw) {
-    final lines = raw.split(RegExp(r'\r?\n')).map((line) {
-      var text = line.trim();
-      text = text.replaceFirst(RegExp(r'^#{1,6}\s*'), '');
-      text = text.replaceFirst(RegExp(r'^[-*+]\s+'), '· ');
-      text = text.replaceFirst(RegExp(r'^\d+\.\s+'), '· ');
-      text = text.replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (match) => match[1]!);
-      text = text.replaceAllMapped(RegExp(r'__(.+?)__'), (match) => match[1]!);
-      text = text.replaceAllMapped(RegExp(r'`([^`]*)`'), (match) => match[1]!);
-      text = text.replaceAllMapped(
-        RegExp(r'\[(.*?)\]\(.*?\)'),
-        (match) => match[1]!,
-      );
-      return text;
-    });
-    final cleaned = <String>[];
-    var previousBlank = true;
-    for (final line in lines) {
-      if (line.isEmpty) {
-        if (!previousBlank) {
-          cleaned.add('');
-        }
-        previousBlank = true;
-      } else {
-        cleaned.add(line);
-        previousBlank = false;
-      }
-    }
-    while (cleaned.isNotEmpty && cleaned.last.isEmpty) {
-      cleaned.removeLast();
-    }
-    return cleaned.join('\n');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = NyxStrings.of(context);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    if (!_visible) {
-      return TextButton.icon(
-        onPressed: _check,
-        icon: Icon(
-          Icons.system_update_alt_rounded,
-          size: 16,
-          color: colors.onSurfaceVariant,
-        ),
-        label: FutureBuilder<AppInstalledVersion?>(
-          future: _installedVersion,
-          builder: (context, snapshot) {
-            final name = snapshot.hasData ? 'Nyx ${snapshot.data!.name}' : 'Nyx';
-            return Text(
-              s.text('$name · 检测更新', '$name · Check for updates'),
-              style: theme.textTheme.bodySmall,
-            );
-          },
-        ),
-        style: TextButton.styleFrom(
-          foregroundColor: colors.onSurfaceVariant,
-          textStyle: theme.textTheme.bodySmall,
-        ),
-      );
-    }
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: FutureBuilder<AppUpdateInfo>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return Row(
-                children: [
-                  SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      s.text('正在检测更新…', 'Checking for updates…'),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _hide,
-                    child: Text(s.text('取消', 'Cancel')),
-                  ),
-                ],
-              );
-            }
-            if (snapshot.hasError) {
-              final message = snapshot.error is AppUpdateCheckException
-                  ? (snapshot.error! as AppUpdateCheckException).message
-                  : s.text(
-                      '检查更新失败，请稍后重试',
-                      'Update check failed. Please try again later.',
-                    );
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.cloud_off_rounded,
-                        color: colors.error,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          message,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: _hide,
-                        child: Text(s.text('关闭', 'Close')),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.tonal(
-                        onPressed: _check,
-                        child: Text(s.text('重试', 'Retry')),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            }
-            final info = snapshot.data!;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      info.updateAvailable
-                          ? Icons.system_update_alt_rounded
-                          : Icons.check_circle_outline_rounded,
-                      size: 20,
-                      color: info.updateAvailable
-                          ? colors.primary
-                          : colors.tertiary,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            info.updateAvailable
-                                ? s.text(
-                                    '发现新版本 ${info.latestVersion}',
-                                    'New version ${info.latestVersion} available',
-                                  )
-                                : s.text(
-                                    '当前已是最新版本',
-                                    'You are on the latest version',
-                                  ),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            s.text(
-                              '当前版本 ${info.currentVersion}',
-                              'Current version ${info.currentVersion}',
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _hide,
-                      child: Text(s.text('关闭', 'Close')),
-                    ),
-                  ],
-                ),
-                if (info.releaseNotes.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 180),
-                    child: SingleChildScrollView(
-                      child: Text(
-                        _plainReleaseNotes(info.releaseNotes),
-                        style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
-                      ),
-                    ),
-                  ),
-                ],
-                if (info.updateAvailable) ...[
-                  const SizedBox(height: 12),
-                  if (_downloading) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: _progress.fraction,
-                        minHeight: 6,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _progress.fraction != null
-                          ? s.text(
-                              '正在下载 ${(_progress.fraction! * 100).toStringAsFixed(0)}%',
-                              'Downloading ${(_progress.fraction! * 100).toStringAsFixed(0)}%',
-                            )
-                          : s.text('正在下载…', 'Downloading…'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ] else if (_downloadedPath != null) ...[
-                    FilledButton.icon(
-                      onPressed: _installing
-                          ? null
-                          : () => _install(
-                              _downloadedPath!,
-                              expectedVersion: info.latestVersion,
-                            ),
-                      icon: const Icon(Icons.system_update_alt_rounded, size: 18),
-                      label: Text(
-                        _installing
-                            ? s.text('正在准备安装…', 'Preparing installation…')
-                            : s.text('立即安装', 'Install now'),
-                      ),
-                    ),
-                  ] else if (info.apkDownloadUrl != null) ...[
-                    FilledButton.icon(
-                      onPressed: () => _startDownload(info),
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: Text(s.text('应用内更新', 'Update in app')),
-                    ),
-                  ] else ...[
-                    FilledButton(
-                      onPressed: () async {
-                        final uri = Uri.tryParse(info.releaseUrl);
-                        if (uri != null) {
-                          await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
-                      },
-                      child: Text(s.text('前往下载', 'Download')),
-                    ),
-                  ],
-                  if (_actionError != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _actionError!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.error,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    TextButton(
-                      onPressed: () async {
-                        final uri = Uri.tryParse(info.releaseUrl);
-                        if (uri != null) {
-                          await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
-                      },
-                      child: Text(s.text('改用浏览器下载', 'Download in browser')),
-                    ),
-                  ],
-                ],
-              ],
-            );
-          },
         ),
       ),
     );

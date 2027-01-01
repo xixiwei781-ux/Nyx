@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nyx/core/l10n/nyx_strings.dart';
 import 'package:nyx/core/widgets/nyx_motion.dart';
 
+import '../../domain/models/model_capability.dart';
 import '../../domain/models/model_connection_failure.dart';
 import '../../domain/models/model_connection_validation.dart';
 import '../../domain/models/model_reference.dart';
@@ -27,7 +28,19 @@ Future<List<String>?> showModelCatalog(
     title: NyxStrings.tr(context, '添加模型', 'Add Models'),
     choices: () => [
       for (final id in viewModel.catalog)
-        ModelChoice(value: id, label: id, keyValue: 'catalog-model:$id'),
+        () {
+          final caps = ModelCapabilityClassifier.classify(
+            id,
+            providerName: viewModel.name.text,
+            baseUrl: viewModel.baseUrl.text,
+          );
+          return ModelChoice(
+            value: id,
+            label: id,
+            keyValue: 'catalog-model:$id',
+            capabilities: caps,
+          );
+        }(),
     ],
     excluded: viewModel.modelIds.toSet(),
     limit: ModelConfigurationValidation.maxModels,
@@ -78,6 +91,7 @@ class _ModelPickerState<T> extends State<_ModelPicker<T>> {
   final _search = TextEditingController();
   final _selected = <T, ModelChoice<T>>{};
   final _manualChoices = <T, ModelChoice<T>>{};
+  final Set<ModelCapability> _capFilters = <ModelCapability>{};
   String? _error;
 
   bool get _current => widget.current?.call() ?? true;
@@ -163,7 +177,50 @@ class _ModelPickerState<T> extends State<_ModelPicker<T>> {
     };
     return choices.values
         .where((choice) => choice.matches(_search.text))
+        .where(
+          (choice) =>
+              _capFilters.isEmpty ||
+              choice.capabilities.any(_capFilters.contains),
+        )
         .toList();
+  }
+
+  /// 全选或取消全选当前筛选出的列表；超出添加上限时只选到上限并提示。
+  void _toggleAll(List<ModelChoice<T>> visible) {
+    if (!_current) return;
+    final s = NyxStrings.of(context);
+    final candidates = [
+      for (final choice in visible)
+        if (!widget.excluded.contains(choice.value) ||
+            _selected.containsKey(choice.value))
+          choice,
+    ];
+    if (candidates.isEmpty) return;
+    final allSelected = candidates.every(
+      (choice) => _selected.containsKey(choice.value),
+    );
+    setState(() {
+      if (allSelected) {
+        for (final choice in candidates) {
+          _selected.remove(choice.value);
+        }
+        _error = null;
+        return;
+      }
+      var full = widget.excluded.length + _selected.length >= widget.limit;
+      for (final choice in candidates) {
+        if (_selected.containsKey(choice.value)) continue;
+        if (full) {
+          _error = s.text(
+            '最多添加 ${widget.limit} 个模型，已达上限。',
+            'Up to ${widget.limit} models allowed; limit reached.',
+          );
+          break;
+        }
+        _selected[choice.value] = choice;
+        full = widget.excluded.length + _selected.length >= widget.limit;
+      }
+    });
   }
 
   @override
@@ -251,6 +308,37 @@ class _ModelPickerState<T> extends State<_ModelPicker<T>> {
                     ModelConnectionFailureNotice(
                       message: provider.catalogError,
                     ),
+                    if (provider.hasCatalog) ...[
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final cap in ModelCapabilityClassifier.ordered(
+                            ModelCapability.values,
+                          ))
+                            FilterChip(
+                              key: Key('model-picker-filter-${cap.name}'),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              label: Text(
+                                NyxStrings.tr(context, cap.labelZh, cap.labelEn),
+                              ),
+                              selected: _capFilters.contains(cap),
+                              onSelected: current
+                                  ? (selected) => setState(() {
+                                      if (selected) {
+                                        _capFilters.add(cap);
+                                      } else {
+                                        _capFilters.remove(cap);
+                                      }
+                                    })
+                                  : null,
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                   ModelConnectionFailureNotice(
                     message: current
@@ -260,6 +348,41 @@ class _ModelPickerState<T> extends State<_ModelPicker<T>> {
                             'Connection changed. Close and reopen to select.',
                           ),
                   ),
+                  if (current && choices.isNotEmpty)
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          key: const Key('model-picker-select-all'),
+                          onPressed: () => _toggleAll(choices),
+                          icon: const Icon(Icons.done_all_rounded, size: 18),
+                          label: Text(
+                            choices.every(
+                                  (choice) =>
+                                      _selected.containsKey(choice.value),
+                                )
+                                ? s.text('取消全选', 'Clear shown')
+                                : s.text('全选', 'Select all'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            s.text(
+                              '当前列表 ${choices.length} 个 · 已选 ${_selected.length}',
+                              '${choices.length} shown · ${_selected.length} selected',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
                   if (current &&
                       choices.isEmpty &&
                       provider?.fetching != true &&

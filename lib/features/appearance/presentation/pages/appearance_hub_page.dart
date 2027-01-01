@@ -5,6 +5,7 @@ import 'package:nyx/app/widgets/nyx_page_scaffold.dart';
 import 'package:nyx/core/l10n/nyx_strings.dart';
 import 'package:nyx/core/widgets/nyx_segmented_control.dart';
 
+import '../../domain/models/imported_theme.dart';
 import '../widgets/appearance_controls.dart';
 import '../widgets/appearance_page_body.dart';
 import '../widgets/appearance_preset_section.dart';
@@ -22,6 +23,10 @@ class AppearanceHubPage extends StatelessWidget {
     this.onThemeModeChanged,
     this.onOpenLocalAssets,
     this.onOpenTokenExchange,
+    this.importedThemes = const [],
+    this.onImportTheme,
+    this.onSelectImportedTheme,
+    this.onDeleteImportedTheme,
   });
 
   final ValueChanged<NyxTheme> onSelectTheme;
@@ -33,6 +38,10 @@ class AppearanceHubPage extends StatelessWidget {
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final VoidCallback? onOpenLocalAssets;
   final VoidCallback? onOpenTokenExchange;
+  final List<ImportedTheme> importedThemes;
+  final VoidCallback? onImportTheme;
+  final ValueChanged<ImportedTheme>? onSelectImportedTheme;
+  final ValueChanged<ImportedTheme>? onDeleteImportedTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +125,46 @@ class AppearanceHubPage extends StatelessWidget {
               ],
             ),
           AppearancePresetSection(onSelect: onSelectTheme),
+          if (importedThemes.isNotEmpty || onImportTheme != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                AppearanceSectionHeading(
+                  s.text('导入的主题（Tavo .thm / theme.json）', 'Imported themes'),
+                ),
+                if (importedThemes.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final theme in importedThemes)
+                        _ImportedThemeChip(
+                          theme: theme,
+                          selected: nyx.name == theme.name,
+                          onSelect: onSelectImportedTheme == null
+                              ? null
+                              : () => onSelectImportedTheme!(theme),
+                          onDelete: onDeleteImportedTheme == null
+                              ? null
+                              : () => onDeleteImportedTheme!(theme),
+                        ),
+                    ],
+                  ),
+                if (onImportTheme != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      key: const Key('appearance-import-theme'),
+                      onPressed: onImportTheme,
+                      icon: const Icon(Icons.file_download_outlined, size: 18),
+                      label: Text(
+                        s.text('导入 Tavo 主题文件', 'Import a Tavo theme file'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 10,
@@ -227,6 +276,84 @@ class AppearanceHubPage extends StatelessWidget {
                 },
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _ImportedThemeChip extends StatelessWidget {
+  const _ImportedThemeChip({
+    required this.theme,
+    required this.selected,
+    required this.onSelect,
+    required this.onDelete,
+  });
+
+  final ImportedTheme theme;
+  final bool selected;
+  final VoidCallback? onSelect;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = context.nyx;
+    final preview = theme.toNyxTheme();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 6, 2, 6),
+      decoration: BoxDecoration(
+        color: preview.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: selected ? current.accent : current.border,
+          width: selected ? 1.4 : 0.75,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onSelect,
+            borderRadius: BorderRadius.circular(8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: preview.bg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: preview.accent, width: 2.5),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 130),
+                  child: Text(
+                    theme.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: preview.text,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.check_circle_rounded, size: 14, color: preview.accent),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: NyxStrings.tr(context, '删除主题', 'Delete theme'),
+            visualDensity: VisualDensity.compact,
+            onPressed: onDelete,
+            icon: Icon(Icons.close_rounded, size: 16, color: preview.muted),
           ),
         ],
       ),

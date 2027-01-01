@@ -707,6 +707,12 @@ final class _ChatPromptInputLoader {
             pins == null && selection.presetMode == ChatPresetMode.inherit,
         generationMode: attempt.promptMode,
       );
+      // 每对话世界书副本：以当前对话的副本内容替换原件条目，不改动全局资源。
+      await ChatCopyStore.instance.ensureLoaded();
+      catalog = applyWorldbookCopies(
+        catalog,
+        ChatCopyStore.instance.docFor(session.id),
+      );
       final bodies = selection.bodyOverrides;
       final activePresetId =
           pins == null && selection.presetMode == ChatPresetMode.inherit

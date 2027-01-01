@@ -93,7 +93,6 @@ import 'package:nyx/features/stories/presentation/pages/chat_page.dart';
 import 'package:nyx/features/tables/domain/repositories/table_repository.dart';
 import 'package:nyx/features/trash/domain/repositories/trash_repository.dart';
 import 'package:nyx/features/usage_stats/domain/repositories/usage_stats_repository.dart';
-import 'package:nyx/features/settings/domain/services/app_update_checker.dart';
 
 import 'data/usage_stats_lifecycle_adapter.dart';
 import 'di/app_dependencies.dart';
@@ -284,40 +283,6 @@ class _NyxAppState extends State<NyxApp> {
     // 入场遮罩揭开前读完已保存的外观，避免首页先以默认主题闪现。
     _entranceReady = _shell.load(entranceReady: widget.entranceReady);
     _dependencies.seedInitialResources();
-    unawaited(_checkUpdateOnLaunch());
-  }
-
-  Future<void> _checkUpdateOnLaunch() async {
-    final info = await AppUpdateChecker.checkOnLaunch();
-    if (info == null || !mounted) return;
-    try {
-      await _entranceReady;
-    } on Object {
-      return;
-    }
-    await Future<void>.delayed(NyxEntrance.duration);
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    final navContext = _navigatorKey.currentContext;
-    if (navContext == null || !navContext.mounted) return;
-    final s = NyxStrings.of(navContext);
-    ScaffoldMessenger.of(navContext).showSnackBar(
-      SnackBar(
-        content: Text(
-          s.text(
-            '发现新版本 ${info.latestVersion}，前往设置页查看',
-            'New version ${info.latestVersion} available. Check Settings.',
-          ),
-        ),
-        action: SnackBarAction(
-          label: s.text('查看', 'View'),
-          onPressed: () {
-            _navigatorKey.currentState?.pushNamed<void>(NyxRoutes.settings);
-          },
-        ),
-        duration: const Duration(seconds: 6),
-      ),
-    );
   }
 
   Future<void> _reloadAfterBackupRestore() async {

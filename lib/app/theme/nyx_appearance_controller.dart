@@ -1,12 +1,16 @@
 // 管理全局外观与输入区设置，串行保存并协调备份冻结与恢复。
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:nyx/core/storage/backup_writer_lifecycle.dart';
 
 import '../../features/appearance/domain/models/appearance_defaults.dart';
+import '../../features/appearance/data/imported_theme_store.dart';
+import '../../features/appearance/domain/models/imported_theme.dart';
 import '../../features/appearance/domain/repositories/appearance_repository.dart';
+import '../../features/appearance/domain/services/tavo_theme_parser.dart';
 import '../../features/appearance/domain/services/theme_token_exchange.dart'
     show NyxThemeTokens;
 import 'nyx_theme.dart';
@@ -152,7 +156,13 @@ class NyxAppearanceController extends ValueNotifier<NyxAppearance>
   }
 
   final AppearanceRepository? _repository;
+  List<ImportedTheme> _importedThemes = const [];
+  String? _activeLightId;
+  String? _activeDarkId;
   ComposerAppearance _composer = defaultComposerAppearance;
+
+  /// 已导入的主题（Tavo .thm / theme.json），按导入顺序排列。
+  List<ImportedTheme> get importedThemes => _importedThemes;
   ChatSendKey _sendKey = defaultChatSendKey;
   bool _immersiveMode = defaultImmersiveMode;
   ChatConfirmationSettings _confirmations = defaultChatConfirmations;
@@ -219,8 +229,33 @@ class NyxAppearanceController extends ValueNotifier<NyxAppearance>
     }
   }
 
+  Future<void> _loadImportedThemes() async {
+    try {
+      final store = ImportedThemeStore.instance;
+      await store.ensureLoaded();
+      _importedThemes = store.themes;
+      _activeLightId = store.activeLightId;
+      _activeDarkId = store.activeDarkId;
+    } catch (_) {
+      // 主题库不可用时沿用内建主题。
+    }
+  }
+
+  NyxTheme _resolvedLightPreset(LightPresetId id) {
+    final imported = ImportedThemeStore.instance.themeById(_activeLightId);
+    if (imported != null && imported.light) return imported.toNyxTheme();
+    return _lightPreset(id);
+  }
+
+  NyxTheme _resolvedDarkPreset(DarkPresetId id) {
+    final imported = ImportedThemeStore.instance.themeById(_activeDarkId);
+    if (imported != null && !imported.light) return imported.toNyxTheme();
+    return _darkPreset(id);
+  }
+
   Future<void> _startLoad() => _loading ??= Future.microtask(() async {
     try {
+      await _loadImportedThemes();
       final repository = _repository!;
       final storedSettings = repository is AppearanceSettingsRepository
           ? await repository.loadSettings()
@@ -278,10 +313,10 @@ class NyxAppearanceController extends ValueNotifier<NyxAppearance>
                   : ThemeMode.values.byName(stored.mode.name),
               lightPreset: _edited.contains(_Field.lightPreset)
                   ? local.lightPreset
-                  : _lightPreset(stored.lightPreset),
+                  : _resolvedLightPreset(stored.lightPreset),
               darkPreset: _edited.contains(_Field.darkPreset)
                   ? local.darkPreset
-                  : _darkPreset(stored.darkPreset),
+                  : _resolvedDarkPreset(stored.darkPreset),
               layout: _edited.contains(_Field.layout)
                   ? local.layout
                   : NyxLayoutMode.values.byName(stored.layout.name),
@@ -360,7 +395,11 @@ class NyxAppearanceController extends ValueNotifier<NyxAppearance>
 
   void setMode(ThemeMode mode) => _update(mode: mode);
 
-  void selectPreset(NyxTheme preset, Brightness platformBrightness) {
+  void selectPreset(
+    NyxTheme preset,
+    Brightness platformBrightness, {
+    bool keepImported = false,
+  }) {
     final activeBrightness = switch (value.mode) {
       ThemeMode.light => Brightness.light,
       ThemeMode.dark => Brightness.dark,
@@ -370,11 +409,86 @@ class NyxAppearanceController extends ValueNotifier<NyxAppearance>
     final mode = activeBrightness == preset.brightness
         ? value.mode
         : (isLight ? ThemeMode.light : ThemeMode.dark);
+    if (!keepImported) {
+      // 选择内建主题时取消同明暗的导入主题激活状态。
+      if (isLight && _activeLightId != null) {
+        _activeLightId = null;
+        unawaited(ImportedThemeStore.instance.setActive(light: true));
+      } else if (!isLight && _activeDarkId != null) {
+        _activeDarkId = null;
+        unawaited(ImportedThemeStore.instance.setActive(light: false));
+      }
+    }
     _update(
       mode: mode,
       lightPreset: isLight ? preset : null,
       darkPreset: isLight ? null : preset,
     );
+  }
+
+  /// 导入 Tavo 主题文件（.thm / .zip / theme.json），保存并立即应用。
+  Future<ImportedTheme> importThemeBytes(Uint8List bytes, {String? fileName}) async {
+    final theme = TavoThemeParser.parse(bytes, fileName: fileName);
+    final store = ImportedThemeStore.instance;
+    await store.ensureLoaded();
+    await store.add(theme);
+    _importedThemes = store.themes;
+    final brightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    await selectImportedTheme(theme, brightness);
+    notifyListeners();
+    return theme;
+  }
+
+  /// 选用一个已导入的主题（浅色或深色由主题本身决定）。
+  Future<void> selectImportedTheme(
+    ImportedTheme theme,
+    Brightness platformBrightness,
+  ) async {
+    final store = ImportedThemeStore.instance;
+    await store.setActive(light: theme.light, id: theme.id);
+    if (theme.light) {
+      _activeLightId = theme.id;
+    } else {
+      _activeDarkId = theme.id;
+    }
+    final nyx = theme.toNyxTheme();
+    selectPreset(nyx, platformBrightness, keepImported: true);
+    if (theme.bubbleRadius != null) {
+      final radius = theme.bubbleRadius!.clamp(4.0, 26.0);
+      if (radius != value.bubbleRadius) _update(bubbleRadius: radius);
+    }
+    if (theme.layout != null) {
+      final layout = switch (theme.layout!) {
+        AppearanceLayout.bubble => NyxLayoutMode.bubble,
+        AppearanceLayout.novel => NyxLayoutMode.novel,
+        AppearanceLayout.galgame => NyxLayoutMode.galgame,
+      };
+      if (layout != value.layout) _update(layout: layout);
+    }
+  }
+
+  /// 删除导入主题；若正在使用则回退到内建主题。
+  Future<void> removeImportedTheme(ImportedTheme theme) async {
+    final store = ImportedThemeStore.instance;
+    await store.remove(theme.id);
+    _importedThemes = store.themes;
+    final wasLight = _activeLightId == theme.id;
+    final wasDark = _activeDarkId == theme.id;
+    if (wasLight) _activeLightId = null;
+    if (wasDark) _activeDarkId = null;
+    if (wasLight || wasDark) {
+      final current = value;
+      _update(
+        lightPreset: wasLight ? _lightPreset(LightPresetId.paperInk) : null,
+        darkPreset: wasDark ? _darkPreset(DarkPresetId.darkStar) : null,
+      );
+      // 保留当前其它外观设置，仅替换颜色。
+      if (current.brightness == Brightness.light && wasLight) {
+        notifyListeners();
+      }
+    }
+    notifyListeners();
   }
 
   void setLayout(NyxLayoutMode layout) => _update(layout: layout);
@@ -475,6 +589,10 @@ class NyxAppearanceController extends ValueNotifier<NyxAppearance>
   void setSmoothPriority(bool enabled) => _update(smoothPriority: enabled);
 
   void applyThemeTokens(NyxThemeTokens tokens) {
+    _activeLightId = null;
+    _activeDarkId = null;
+    unawaited(ImportedThemeStore.instance.setActive(light: true));
+    unawaited(ImportedThemeStore.instance.setActive(light: false));
     final settings = tokens.clamped().toAppearanceSettings();
     final defaults = settings.defaults;
     _update(

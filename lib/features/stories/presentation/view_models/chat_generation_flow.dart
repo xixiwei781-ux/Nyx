@@ -524,6 +524,17 @@ final class _ChatGenerationFlow {
             sessionId: session.id,
             reportedContextLimit: reportedLimit,
           ),
+          resolveTools: () async {
+            final store = IntegrationStore.instance;
+            await store.ensureLoaded();
+            if (!store.settings.toolsEnabled) return const <AgentTool>[];
+            return AgentToolRegistry().buildTools(
+              sessionId: session.id,
+              characterName: session.character.name,
+            );
+          },
+          maxToolRounds: IntegrationStore.instance.settings.maxToolRounds,
+          onUsage: (metrics) => model._recordUsageMetrics(attempt, metrics),
           rewriteReply: attempt.rules.isEmpty
               ? null
               : (text) {

@@ -13,6 +13,7 @@ import 'package:nyx/features/plugins/domain/models/nyx_generation_options.dart';
 import 'package:nyx/features/plugins/domain/services/plugin_generation_quota.dart';
 import '../../domain/repositories/plugin_model_generation_repository.dart';
 import 'package:nyx/features/usage_stats/domain/models/usage_record.dart';
+import 'package:nyx/features/pricing/domain/models/model_price.dart';
 import 'package:nyx/features/usage_stats/domain/repositories/usage_stats_repository.dart';
 
 import '../../domain/models/chat_failure.dart';
@@ -96,9 +97,16 @@ final class HttpChatGenerationRepository
     required ModelConnection connection,
     required List<ChatMessage> messages,
     SamplingParameters sampling = const SamplingParameters(),
+    NyxGenerationOptions? options,
   }) => _maybeWrapRetry(
     connection,
-    () => _HttpChatGeneration(this, connection, messages, sampling),
+    () => _HttpChatGeneration(
+      this,
+      connection,
+      messages,
+      sampling,
+      options: options,
+    ),
   );
 
   @override
@@ -725,7 +733,9 @@ final class _HttpChatGeneration implements ChatGeneration {
           // 监听者可能在收到完成事件时同步取消订阅，先定案统计结果。
           _completed = event is ChatCompleted;
           if (_completed) _usage?.markComplete();
-          _addEvent(event);
+          _addEvent(
+            event is ChatCompleted ? event.withUsage(_usageMetrics()) : event,
+          );
         } finally {
           _emitting = false;
         }
@@ -737,6 +747,20 @@ final class _HttpChatGeneration implements ChatGeneration {
       _fail(const ChatFailure(ChatFailureKind.invalidResponse));
     }
     _closeOutput();
+  }
+
+  ChatUsageMetrics? _usageMetrics() {
+    final usage = _usage;
+    if (usage == null || !usage.hasReportedUsage) return null;
+    return ChatUsageMetrics(
+      modelId: _requestTiming?.modelId ?? _connection.modelId,
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+      cachedTokens: usage.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+      totalTokens: usage.totalTokens ?? 0,
+      reported: true,
+    );
   }
 
   void _pauseBody() {

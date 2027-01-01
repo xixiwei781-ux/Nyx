@@ -35,6 +35,7 @@ import 'package:nyx/features/library/domain/services/character_macros.dart';
 import 'package:nyx/features/memory/domain/repositories/memory_repository.dart';
 import 'package:nyx/features/memory/presentation/pages/memory_settings_page.dart';
 import 'package:nyx/features/loregraph/presentation/lore_session_tab.dart';
+import '../widgets/chat_copy_evolve_sheet.dart';
 import 'package:nyx/features/model_settings/domain/repositories/model_connection_repository.dart';
 import 'package:nyx/features/personas/domain/repositories/persona_repository.dart';
 import 'package:nyx/features/plugins/domain/repositories/plugin_package_repository.dart';
@@ -809,6 +810,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  void _openSessionCopies() {
+    final model = _model;
+    if (model == null || model.currentSession == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    unawaited(showChatCopyEvolveSheet(context: context, model: model));
+  }
+
   void _openWorldMap(BuildContext sheetContext) {
     final model = _model;
     if (model == null || model.currentSession == null) return;
@@ -1165,6 +1173,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         onOpenRules: model?.sessionId == null || widget.ruleRepository == null
             ? null
             : _openSessionRules,
+        onOpenCopies: model == null || model.sessionId == null
+            ? null
+            : _openSessionCopies,
         onClose: () => _scaffoldKey.currentState?.closeEndDrawer(),
       ),
       body: SafeArea(

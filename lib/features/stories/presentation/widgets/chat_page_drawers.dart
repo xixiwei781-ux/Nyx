@@ -1,5 +1,7 @@
 // 装配聊天页左右抽屉：会话历史列表、当前会话设置入口与导入导出动作。
 import 'package:material_ui/material_ui.dart';
+import 'package:nyx/features/pricing/presentation/widgets/session_usage_card.dart';
+import '../../domain/services/chat_session_stats.dart';
 import 'package:nyx/core/l10n/nyx_strings.dart';
 import 'package:nyx/features/stories/domain/models/chat_group.dart';
 import 'package:nyx/features/stories/domain/models/chat_resource_selection.dart';
@@ -138,6 +140,7 @@ class ChatPageSessionDrawer extends StatelessWidget {
     this.onOpenVisualStudio,
     this.autoGenerateImages = false,
     this.onToggleAutoGenerateImages,
+    this.onOpenCopies,
     required this.onOpenAppearance,
     required this.onOpenModelSettings,
     required this.onUseGlobalModel,
@@ -179,6 +182,7 @@ class ChatPageSessionDrawer extends StatelessWidget {
   final VoidCallback? onOpenVisualStudio;
   final bool autoGenerateImages;
   final ValueChanged<bool>? onToggleAutoGenerateImages;
+  final VoidCallback? onOpenCopies;
   final VoidCallback onOpenAppearance;
   final VoidCallback onOpenModelSettings;
   final VoidCallback onUseGlobalModel;
@@ -204,8 +208,21 @@ class ChatPageSessionDrawer extends StatelessWidget {
     final session = model?.currentSession;
     final bookmarks = this.bookmarks;
     final transfer = this.transfer;
+    final characters = session == null
+        ? null
+        : ChatSessionStats.of(
+            session.messageStream,
+            createdAt: session.createdAt,
+            now: DateTime.now(),
+          ).characters;
     return CurrentSessionDrawer(
       key: drawerKey,
+      usageCard: session == null
+          ? null
+          : SessionUsageCard(
+              sessionId: session.id,
+              characters: characters,
+            ),
       onNavigateAfterClose: onNavigateAfterClose,
       onOpenBookmarks: onOpenBookmarks,
       onOpenSampling: onOpenSampling,
@@ -264,6 +281,7 @@ class ChatPageSessionDrawer extends StatelessWidget {
       canPreviewPrompt: model?.canPreviewPrompt ?? false,
       onOpenTables: onOpenTables,
       onOpenRules: onOpenRules,
+      onOpenCopies: onOpenCopies,
       presetSummary: switch (session?.resources.presetMode) {
         ChatPresetMode.selected =>
           presetNames[session?.resources.presetId] ?? s.text('已指定', 'Selected'),

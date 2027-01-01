@@ -182,11 +182,13 @@ final class UsageStatsGenerationProducer
     required ModelConnection connection,
     required List<ChatMessage> messages,
     SamplingParameters sampling = const SamplingParameters(),
+    NyxGenerationOptions? options,
   }) => _accept(
     () => delegate.generate(
       connection: connection,
       messages: messages,
       sampling: sampling,
+      options: options,
     ),
   );
 

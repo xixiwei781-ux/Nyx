@@ -118,6 +118,7 @@ final class PluginScopedGenerationRepository
     required ModelConnection connection,
     required List<ChatMessage> messages,
     SamplingParameters sampling = const SamplingParameters(),
+    NyxGenerationOptions? options,
   }) {
     _scope._requireCurrent();
     if (_delegate case final PluginModelGenerationPort port) {

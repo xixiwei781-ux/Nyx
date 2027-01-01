@@ -44,6 +44,8 @@ import 'package:nyx/features/plugins/domain/repositories/plugin_package_reposito
 import 'package:nyx/features/plugins/presentation/pages/plugins_page.dart';
 import 'package:nyx/features/stories/domain/repositories/chat_generation_repository.dart';
 import 'package:nyx/features/appearance/presentation/widgets/theme_token_exchange_sheet.dart';
+import 'package:nyx/features/appearance/data/services/theme_file_picker.dart';
+import 'package:nyx/features/appearance/domain/services/tavo_theme_parser.dart';
 import 'package:nyx/features/backup/presentation/pages/backup_page.dart';
 import 'package:nyx/features/backup/presentation/pages/restore_diagnosis_page.dart';
 import 'package:nyx/features/backup/presentation/view_models/backup_view_model.dart';
@@ -63,6 +65,8 @@ import 'package:nyx/features/trash/domain/repositories/trash_repository.dart';
 import 'package:nyx/features/trash/presentation/pages/trash_page.dart';
 import 'package:nyx/features/usage_stats/domain/repositories/usage_stats_repository.dart';
 import 'package:nyx/features/usage_stats/presentation/pages/usage_stats_page.dart';
+import 'package:nyx/features/integrations/presentation/integrations_page.dart';
+import 'package:nyx/features/pricing/presentation/pricing_page.dart';
 
 import 'theme/nyx_appearance_controller.dart';
 
@@ -75,6 +79,8 @@ abstract final class NyxRoutes {
   static const trash = '/settings/trash';
   static const storage = '/settings/storage';
   static const usageStats = '/settings/usage-stats';
+  static const integrations = '/settings/integrations';
+  static const pricing = '/settings/pricing';
   static const offlineSpeech = '/settings/offline-speech';
   static const characters = '/characters';
   static const studio = '/studio';
@@ -191,6 +197,9 @@ abstract final class NyxRoutes {
           onOpenUsageStats: usageStatsRepository == null
               ? null
               : () => Navigator.of(context).pushNamed(usageStats),
+          onOpenIntegrations: () =>
+              Navigator.of(context).pushNamed(integrations),
+          onOpenPricing: () => Navigator.of(context).pushNamed(pricing),
           onOpenOfflineSpeech: () =>
               Navigator.of(context).pushNamed(offlineSpeech),
           onOpenOnboarding: onOpenOnboarding,
@@ -228,6 +237,8 @@ abstract final class NyxRoutes {
         usageStats: (context) =>
             UsageStatsPage(repository: usageStatsRepository),
       offlineSpeech: (context) => const OfflineSpeechSettingsPage(),
+      integrations: (context) => const IntegrationsPage(),
+      pricing: (context) => const PricingPage(),
       if (memoryRepository != null)
         memory: (context) => MemorySettingsPage(
           repository: memoryRepository,
@@ -298,7 +309,14 @@ abstract final class NyxRoutes {
               Navigator.of(context).pushNamed(bubbleLayout),
           onOpenTypography: () => Navigator.of(context).pushNamed(typography),
           onOpenCustomStyle: () => Navigator.of(context).pushNamed(customStyle),
-        onOpenLocalAssets: () => Navigator.of(context).pushNamed(localAssets),
+          onOpenLocalAssets: () => Navigator.of(context).pushNamed(localAssets),
+          importedThemes: appearance.importedThemes,
+          onImportTheme: () => _importTheme(context, appearance),
+          onSelectImportedTheme: (theme) => appearance.selectImportedTheme(
+            theme,
+            MediaQuery.platformBrightnessOf(context),
+          ),
+          onDeleteImportedTheme: (theme) => appearance.removeImportedTheme(theme),
           onOpenTokenExchange: () => showModalBottomSheet<void>(
             context: context,
             isScrollControlled: true,
@@ -388,5 +406,53 @@ abstract final class NyxRoutes {
         resourceBackup: (context) =>
             ResourceBackupPage(service: resourceBackupService),
     };
+  }
+}
+
+Future<void> _importTheme(
+  BuildContext context,
+  NyxAppearanceController appearance,
+) async {
+  try {
+    final picked = await pickThemeFile();
+    if (picked == null || !context.mounted) return;
+    final theme = await appearance.importThemeBytes(
+      picked.bytes,
+      fileName: picked.name,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          NyxStrings.tr(
+            context,
+            '已导入并应用主题：${theme.name}',
+            'Theme imported and applied: ${theme.name}',
+          ),
+        ),
+      ),
+    );
+  } on ThemeImportException catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          NyxStrings.tr(
+            context,
+            '主题导入失败：${error.message}',
+            'Theme import failed: ${error.message}',
+          ),
+        ),
+      ),
+    );
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          NyxStrings.tr(context, '主题导入失败', 'Theme import failed'),
+        ),
+      ),
+    );
   }
 }

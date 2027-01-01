@@ -51,6 +51,8 @@ class CurrentSessionDrawer extends StatelessWidget {
     this.quickPhraseSummary,
     this.bookmarkSummary,
     this.transferActions,
+    this.usageCard,
+    this.onOpenCopies,
   });
 
   final VoidCallback onOpenAppearance;
@@ -103,6 +105,12 @@ class CurrentSessionDrawer extends StatelessWidget {
   final String? quickPhraseSummary;
   final String? bookmarkSummary;
   final Widget? transferActions;
+
+  /// 当前会话用量摘要卡（Token / 缓存命中 / 费用 / 字数）；为空时不显示。
+  final Widget? usageCard;
+
+  /// 打开资源副本演化面板；为空时不显示。
+  final VoidCallback? onOpenCopies;
 
   void _close(BuildContext context) {
     if (onClose case final close?) {
@@ -197,6 +205,7 @@ class CurrentSessionDrawer extends StatelessWidget {
         onOpenTables != null ||
         onOpenRules != null ||
         onOpenCharacterOverrides != null ||
+        onOpenCopies != null ||
         onPreviewPrompt != null ||
         onOpenSampling != null ||
         canUsePlugins ||
@@ -289,6 +298,10 @@ class CurrentSessionDrawer extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (usageCard != null) ...[
+                    usageCard!,
                     const SizedBox(height: 10),
                   ],
                   LayoutBuilder(
@@ -509,6 +522,13 @@ class CurrentSessionDrawer extends StatelessWidget {
                                   title: s.text('剧情剧本', 'Story script'),
                                   trailingValue: resolvedStoryScriptSummary,
                                   onTap: _afterClose(context, script),
+                                ),
+                              if (onOpenCopies case final copiesEntry?)
+                                _DrawerEntryTile(
+                                  tileKey: const Key('current-session-copies'),
+                                  icon: Icons.auto_fix_high_rounded,
+                                  title: s.text('资源副本演化', 'Resource copies'),
+                                  onTap: _afterClose(context, copiesEntry),
                                 ),
                               if (onOpenRules case final open?)
                                 _DrawerEntryTile(

@@ -6,6 +6,7 @@ final class ChatResponseUsage {
 
   final ModelProtocol protocol;
   int? _input, _output, _cacheRead, _cacheWrite, _thoughts, _toolInput, _total;
+  int? _cachedPrompt;
   bool _anthropicOutputFinal = false;
   bool _complete = false;
 
@@ -38,6 +39,26 @@ final class ChatResponseUsage {
           ModelProtocol.geminiGenerateContent => _sum(_output, _thoughts),
         };
 
+  /// 输入中命中服务商缓存的部分（各协议归一化）。
+  int? get cacheReadTokens => !_complete
+      ? null
+      : switch (protocol) {
+          ModelProtocol.openAiChat => _cachedPrompt,
+          ModelProtocol.anthropicMessages => _cacheRead,
+          ModelProtocol.geminiGenerateContent => _cachedPrompt,
+        };
+
+  /// 写入缓存的新增输入（目前仅 Anthropic 报告）。
+  int? get cacheWriteTokens => !_complete
+      ? null
+      : protocol == ModelProtocol.anthropicMessages
+      ? _cacheWrite
+      : null;
+
+  /// 服务商是否报告过真实用量计数。
+  bool get hasReportedUsage =>
+      _complete && (_input != null || _output != null || _total != null);
+
   /// Marks the response boundary; earlier stream snapshots remain provisional.
   void markComplete() => _complete = true;
 
@@ -49,6 +70,11 @@ final class ChatResponseUsage {
           _input = _counter(counts['prompt_tokens']) ?? _input;
           _output = _counter(counts['completion_tokens']) ?? _output;
           _total = _counter(counts['total_tokens']) ?? _total;
+          final details = counts['prompt_tokens_details'];
+          if (details is Map) {
+            _cachedPrompt =
+                _counter(details['cached_tokens']) ?? _cachedPrompt;
+          }
         }
       case ModelProtocol.anthropicMessages:
         final message = payload['message'];
@@ -77,6 +103,8 @@ final class ChatResponseUsage {
           _thoughts = _counter(counts['thoughtsTokenCount']) ?? _thoughts;
           _toolInput = _counter(counts['toolUsePromptTokenCount']) ?? _toolInput;
           _total = _counter(counts['totalTokenCount']) ?? _total;
+          _cachedPrompt =
+              _counter(counts['cachedContentTokenCount']) ?? _cachedPrompt;
         }
     }
   }

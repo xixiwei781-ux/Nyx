@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:nyx/domain/models/sampling_parameters.dart';
 import 'package:nyx/features/model_settings/domain/models/model_execution_plan.dart';
+import 'package:nyx/features/plugins/domain/models/nyx_generation_options.dart';
 
 import '../models/chat_failure.dart';
 import '../models/chat_generation_event.dart';
@@ -45,6 +46,7 @@ final class ChatGenerationService {
         prepareMessages,
     ChatGenerationRequest? request,
     SamplingParameters sampling = const SamplingParameters(),
+    NyxGenerationOptions? toolOptions,
   }) {
     if (_disposed) {
       throw const ChatFailure(ChatFailureKind.interrupted);
@@ -99,6 +101,7 @@ final class ChatGenerationService {
                 );
               },
         sampling: _sampling(sampling, options.customApi?.sampling),
+        options: toolOptions,
         isCurrent: operation._checkCurrent,
         onAttempts: (attempts) {
           try {

@@ -7,6 +7,7 @@ import 'package:nyx/core/l10n/nyx_strings.dart';
 import 'package:nyx/core/widgets/nyx_notice.dart';
 
 import 'chat_markdown_document.dart';
+import 'chat_math.dart';
 
 final _inlineHtmlImgPattern = RegExp(
   r'<img\s+([^<>]*)/?>',
@@ -810,6 +811,11 @@ class ChatMarkdownAstView extends StatelessWidget {
 
     void addText(String raw) {
       if (raw.isEmpty) return;
+      final mathSpans = buildChatMathSpans(raw, baseStyle, nyx);
+      if (mathSpans != null) {
+        children.addAll(mathSpans);
+        return;
+      }
       if (_inlineHtmlImgPattern.hasMatch(raw)) {
         var cursor = 0;
         for (final match in _inlineHtmlImgPattern.allMatches(raw)) {
