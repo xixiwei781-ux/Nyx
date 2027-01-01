@@ -56,7 +56,7 @@ class _PricingPageState extends State<PricingPage> {
                 s.text(
                   '按服务商价格表填写每百万 Token 的价格（未命中缓存的输入、缓存命中输入、输出）。'
                   '匹配支持模型 ID 或通配，例如 deepseek-*、gpt-4o、openai/gpt-4o。'
-                  '保存后，每轮回复下方与当前会话侧栏会显示 Token、缓存命中率与费用；单位可填 ¥、$ 或「积分」。',
+                  '保存后，每轮回复下方与当前会话侧栏会显示 Token、缓存命中率与费用；单位可填 ¥、\$ 或「积分」。',
                   'Fill in per-million-token prices (input, cached input, output). '
                   'Patterns accept model IDs or wildcards like deepseek-*. '
                   'Per-turn cost and session totals appear after saving.',

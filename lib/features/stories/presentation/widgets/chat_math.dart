@@ -462,7 +462,6 @@ class _MathRenderer {
   final TextStyle style;
   final NyxTheme nyx;
 
-  TextStyle get _letterStyle => style.copyWith(fontStyle: FontStyle.italic);
   TextStyle get _plainStyle => style.copyWith(fontStyle: FontStyle.normal);
 
   InlineSpan render(List<_MathNode> nodes) {
@@ -499,7 +498,7 @@ class _MathRenderer {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                renderer.render(numerator),
+                Text.rich(renderer.render(numerator), style: small, maxLines: 3),
                 Container(
                   height: 1,
                   constraints: BoxConstraints(
@@ -509,7 +508,7 @@ class _MathRenderer {
                   color: style.color ?? nyx.text,
                   margin: const EdgeInsets.symmetric(vertical: 1.5),
                 ),
-                renderer.render(denominator),
+                Text.rich(renderer.render(denominator), style: small, maxLines: 3),
               ],
             ),
           ),

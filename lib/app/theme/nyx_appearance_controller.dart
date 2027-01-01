@@ -478,15 +478,11 @@ class NyxAppearanceController extends ValueNotifier<NyxAppearance>
     if (wasLight) _activeLightId = null;
     if (wasDark) _activeDarkId = null;
     if (wasLight || wasDark) {
-      final current = value;
+      // 仅替换正在使用的明/暗主题颜色，其余外观设置保持不变。
       _update(
         lightPreset: wasLight ? _lightPreset(LightPresetId.paperInk) : null,
         darkPreset: wasDark ? _darkPreset(DarkPresetId.darkStar) : null,
       );
-      // 保留当前其它外观设置，仅替换颜色。
-      if (current.brightness == Brightness.light && wasLight) {
-        notifyListeners();
-      }
     }
     notifyListeners();
   }

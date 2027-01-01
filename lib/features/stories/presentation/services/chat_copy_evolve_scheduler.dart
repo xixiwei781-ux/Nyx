@@ -9,7 +9,6 @@ import 'package:nyx/features/chat_resources/domain/repositories/resource_catalog
 import 'package:nyx/features/copies/data/chat_copy_store.dart';
 import 'package:nyx/features/copies/domain/models/chat_copy_models.dart';
 import 'package:nyx/features/loregraph/data/lore_store.dart';
-import 'package:nyx/features/loregraph/domain/lore_models.dart';
 import 'package:nyx/features/model_settings/domain/models/model_usage_purpose.dart';
 import 'package:nyx/features/model_settings/domain/repositories/model_connection_repository.dart';
 import 'package:nyx/features/usage_stats/domain/models/usage_record.dart';
