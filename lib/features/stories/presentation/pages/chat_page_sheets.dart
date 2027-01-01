@@ -153,6 +153,10 @@ extension _ChatPageSheets on _ChatPageState {
                   autoSummary: model.isSettingsCurrent(token)
                       ? model.autoSummary
                       : null,
+                  loreTabBuilder: (_) => LoreSessionTab(
+                    sessionId: token.sessionId,
+                    memoryRepository: repo,
+                  ),
                   tablesTabBuilder:
                       tables != null &&
                           tableSource != null &&

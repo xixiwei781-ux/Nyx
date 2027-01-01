@@ -57,6 +57,7 @@ import 'package:nyx/features/library/domain/repositories/character_variable_repo
 import 'package:nyx/features/memory/domain/models/memory_summary_draft.dart';
 import 'package:nyx/features/memory/domain/repositories/memory_repository.dart';
 import 'package:nyx/features/memory/domain/services/chat_memory_note.dart';
+import 'package:nyx/features/loregraph/domain/lore_recall.dart';
 import '../../domain/services/chat_memory_recall.dart';
 import 'package:nyx/features/memory/domain/services/memory_recall_injector.dart';
 import 'package:nyx/features/memory/domain/services/memory_vector_indexer.dart';

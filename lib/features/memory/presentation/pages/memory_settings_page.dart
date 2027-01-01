@@ -40,6 +40,7 @@ class MemorySettingsPage extends StatefulWidget {
     this.onStartSummary,
     this.onConfigureModel,
     this.tablesTabBuilder,
+    this.loreTabBuilder,
     this.initialTab = 0,
     this.autoSummary,
   });
@@ -56,6 +57,9 @@ class MemorySettingsPage extends StatefulWidget {
   final StartMemorySummary? onStartSummary;
   final VoidCallback? onConfigureModel;
   final WidgetBuilder? tablesTabBuilder;
+
+  /// 会话内的「资料库 · 记忆库」页签；仅提供会话记忆仓库时显示。
+  final WidgetBuilder? loreTabBuilder;
   final int initialTab;
 
   /// 当前会话的自动摘要控制；工坊默认页不提供。
@@ -374,6 +378,12 @@ class _MemorySettingsPageState extends State<MemorySettingsPage> {
     final startSummary = widget.onStartSummary;
     final configureModel = widget.onConfigureModel;
     final hasTablesTab = model.isSession && widget.tablesTabBuilder != null;
+    final hasLoreTab = model.isSession && widget.loreTabBuilder != null;
+    final extraTabs = <WidgetBuilder>[
+      if (hasTablesTab) widget.tablesTabBuilder!,
+      if (hasLoreTab) widget.loreTabBuilder!,
+    ];
+    final tabIndex = _tabIndex.clamp(0, extraTabs.length);
     final summaryBody = model.loading
         ? const Center(child: CircularProgressIndicator())
         : ListView(
@@ -443,7 +453,7 @@ class _MemorySettingsPageState extends State<MemorySettingsPage> {
     return NyxPageScaffold(
       title: _titleOf(context),
       actions: [
-        if (model.isSession && (!hasTablesTab || _tabIndex == 0))
+        if (model.isSession && (extraTabs.isEmpty || tabIndex == 0))
           TextButton.icon(
             key: const Key('memory-entry-add'),
             onPressed: model.canEditEntries ? () => _editEntry(model) : null,
@@ -451,32 +461,40 @@ class _MemorySettingsPageState extends State<MemorySettingsPage> {
             label: Text(s.text('新增条目', 'Add entry')),
           ),
       ],
-      body: hasTablesTab
+      body: extraTabs.isNotEmpty
           ? Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
                   child: NyxSegmentedControl<int>(
+                    scrollable: true,
                     segments: [
                       NyxSegment<int>(
                         value: 0,
                         icon: Icons.psychology_outlined,
                         label: s.text('摘要记忆', 'Summary Memory'),
                       ),
-                      NyxSegment<int>(
-                        value: 1,
-                        icon: Icons.table_chart_outlined,
-                        label: s.text('记忆表格', 'Memory Tables'),
-                      ),
+                      if (hasTablesTab)
+                        NyxSegment<int>(
+                          value: extraTabs.length == 1 ? 1 : 1,
+                          icon: Icons.table_chart_outlined,
+                          label: s.text('记忆表格', 'Memory Tables'),
+                        ),
+                      if (hasLoreTab)
+                        NyxSegment<int>(
+                          value: hasTablesTab ? 2 : 1,
+                          icon: Icons.account_tree_outlined,
+                          label: s.text('资料库·记忆库', 'Lore & Memory Bank'),
+                        ),
                     ],
-                    selected: _tabIndex,
+                    selected: tabIndex,
                     onChanged: (value) => setState(() => _tabIndex = value),
                   ),
                 ),
                 Expanded(
-                  child: _tabIndex == 1
-                      ? widget.tablesTabBuilder!(context)
-                      : summaryBody,
+                  child: tabIndex == 0
+                      ? summaryBody
+                      : extraTabs[tabIndex - 1](context),
                 ),
               ],
             )

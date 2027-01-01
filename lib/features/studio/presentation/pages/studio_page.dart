@@ -29,6 +29,7 @@ class StudioPage extends StatefulWidget {
     required this.onOpenPersonas,
     this.onOpenAppearance,
     this.onOpenMemory,
+    this.onOpenLoregraph,
     this.onOpenImageGeneration,
     this.onOpenResourceBackup,
     this.onOpenSettings,
@@ -48,6 +49,7 @@ class StudioPage extends StatefulWidget {
   final VoidCallback onOpenPersonas;
   final VoidCallback? onOpenAppearance;
   final VoidCallback? onOpenMemory;
+  final VoidCallback? onOpenLoregraph;
   final VoidCallback? onOpenImageGeneration;
   final VoidCallback? onOpenResourceBackup;
   final VoidCallback? onOpenSettings;
@@ -169,6 +171,14 @@ class _StudioPageState extends State<StudioPage> {
           value: s.text('仅含创作资产，不含角色与对话', 'Assets only, excludes chats'),
           icon: NyxIcons.backup,
           group: s.workshopAssets,
+          onTap: open,
+        ),
+      if (widget.onOpenLoregraph case final open?)
+        StudioModuleTile(
+          title: s.text('资料库', 'Lore Library'),
+          value: s.text('节点关系网 · 记忆库', 'Graph & memory bank'),
+          icon: Icons.account_tree_outlined,
+          group: s.workshopExtensions,
           onTap: open,
         ),
       if (widget.onOpenMemory case final open?)

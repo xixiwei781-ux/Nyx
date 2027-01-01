@@ -49,6 +49,7 @@ import 'package:nyx/features/backup/presentation/pages/restore_diagnosis_page.da
 import 'package:nyx/features/backup/presentation/view_models/backup_view_model.dart';
 import 'package:nyx/features/memory/domain/repositories/memory_repository.dart';
 import 'package:nyx/features/memory/presentation/pages/memory_settings_page.dart';
+import 'package:nyx/features/loregraph/presentation/lore_library_page.dart';
 import 'package:nyx/features/image_generation/data/repositories/local_image_generation_config_repository.dart';
 import 'package:nyx/features/image_generation/domain/repositories/image_generation_repository.dart';
 import 'package:nyx/features/image_generation/presentation/pages/image_generation_settings_page.dart';
@@ -78,6 +79,7 @@ abstract final class NyxRoutes {
   static const characters = '/characters';
   static const studio = '/studio';
   static const memory = '/memory';
+  static const loregraph = '/loregraph';
   static const imageGeneration = '/image-generation';
   static const modelSettings = '/model-settings';
   static const appearance = '/appearance';
@@ -231,6 +233,7 @@ abstract final class NyxRoutes {
           repository: memoryRepository,
           registerBackupWriter: registerBackupWriter,
         ),
+      loregraph: (context) => LoreLibraryPage(resources: resources),
       imageGeneration: (context) => ImageGenerationSettingsPage(
         configRepository:
             imageGenerationConfigRepository ??
@@ -263,6 +266,7 @@ abstract final class NyxRoutes {
         onOpenMemory: memoryRepository == null
             ? null
             : () => Navigator.of(context).pushNamed(memory),
+        onOpenLoregraph: () => Navigator.of(context).pushNamed(loregraph),
         onOpenImageGeneration: () =>
             Navigator.of(context).pushNamed(imageGeneration),
         onOpenResourceBackup: resourceBackupService == null

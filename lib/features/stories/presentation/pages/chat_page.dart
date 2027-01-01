@@ -34,6 +34,7 @@ import 'package:nyx/features/library/domain/repositories/character_repository.da
 import 'package:nyx/features/library/domain/services/character_macros.dart';
 import 'package:nyx/features/memory/domain/repositories/memory_repository.dart';
 import 'package:nyx/features/memory/presentation/pages/memory_settings_page.dart';
+import 'package:nyx/features/loregraph/presentation/lore_session_tab.dart';
 import 'package:nyx/features/model_settings/domain/repositories/model_connection_repository.dart';
 import 'package:nyx/features/personas/domain/repositories/persona_repository.dart';
 import 'package:nyx/features/plugins/domain/repositories/plugin_package_repository.dart';

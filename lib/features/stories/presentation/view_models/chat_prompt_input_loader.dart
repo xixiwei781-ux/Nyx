@@ -387,9 +387,29 @@ final class _ChatPromptInputLoader {
         attempt.guidance!.isNotEmpty;
     final hasGuidanceSource =
         hasGuidance && attempt.guidanceSourceReply != null;
+    String? loreNoteText;
+    if (model.sessionId == session.id) {
+      try {
+        loreNoteText = await LoreRecall.buildNote(
+          session: session,
+          currentInput: attempt.text,
+          memory: model._memory,
+        );
+      } catch (_) {
+        // 资料库或记忆库不可用时不影响本轮生成。
+        loreNoteText = null;
+      }
+      if (!isCurrent()) {
+        throw const ChatFailure(ChatFailureKind.interrupted);
+      }
+    }
+    final DepthNote? loreNote = loreNoteText == null
+        ? null
+        : (depth: 4, order: 92, role: PromptRole.system, text: loreNoteText);
     List<DepthNote> buildExtraNotes({required bool includeGuidanceSource}) => [
       ...tables.depthNotes,
       ...?ruleEvaluation?.depthNotes,
+      if (loreNote != null) loreNote,
       if (hasGuidance)
         (
           depth: 0,
