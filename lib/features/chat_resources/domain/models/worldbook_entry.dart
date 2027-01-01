@@ -18,6 +18,10 @@ enum WorldbookKeyLogic {
   andAll,
 }
 
+/// What decides whether an entry is sent: its keys, always, or the
+/// vectorized recall plugin (never the built-in keyword scan).
+enum WorldbookTrigger { keywords, constant, vectorized }
+
 /// Where the text of an activated entry is sent.
 enum WorldbookPosition {
   beforeCharacter,
@@ -142,6 +146,13 @@ final class WorldbookEntry {
       ? (compatibility.recursionDelayLevel ?? 1) : 0;
 
   bool get runtimeSupported => compatibility.unsupportedStrategies.isEmpty;
+
+  /// What decides whether this entry is sent.
+  WorldbookTrigger get trigger => compatibility.vectorized
+      ? WorldbookTrigger.vectorized
+      : constant
+      ? WorldbookTrigger.constant
+      : WorldbookTrigger.keywords;
 
   /// The names in [group], trimmed, without empties.
   Iterable<String> get groups => group

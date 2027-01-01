@@ -146,7 +146,9 @@ String worldbookEntrySummary(WorldbookEntry entry, [NyxStrings? s]) {
           .$2
       : worldbookExternalPositionLabel(external, s);
   return [
-    if (entry.constant)
+    if (entry.compatibility.vectorized)
+      tr('向量化', 'Vectorized')
+    else if (entry.constant)
       tr('常驻', 'Constant')
     else if (entry.keys.isEmpty)
       tr('无关键词', 'No keywords')

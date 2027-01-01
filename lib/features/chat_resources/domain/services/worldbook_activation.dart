@@ -451,6 +451,7 @@ List<_Candidate> _candidates(
       for (final entry in book.entries)
         if (entry.enabled &&
             entry.runtimeSupported &&
+            !entry.compatibility.vectorized &&
             entry.content.trim().isNotEmpty &&
             seen.add((book.id, entry.id)))
           _Candidate(

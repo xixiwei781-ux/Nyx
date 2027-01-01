@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "abiVersion": 2,
+  "id": "nyx-vector-worldbook",
+  "name": "向量化世界书 · 决策检索",
+  "version": "2.3.0",
+  "minAppVersion": "1.0.0",
+  "entry": "index.js",
+  "capabilities": [
+    "ui.render",
+    "chat.read",
+    "chat.generate",
+    "resources.read",
+    "prompt.read",
+    "prompt.write",
+    "storage.local",
+    "network.request",
+    "resources.write"
+  ],
+  "contributions": {
+    "sessionAutoStart": true,
+    "slots": [
+      "pluginSettings"
+    ],
+    "settingsSchema": [
+      {
+        "key": "enabled",
+        "label": "启用向量化世界书",
+        "type": "toggle",
+        "defaultValue": true
+      },
+      {
+        "key": "entryScope",
+        "label": "世界书条目范围",
+        "type": "select",
+        "defaultValue": "auto",
+        "options": [
+          "auto",
+          "vectorized",
+          "tag",
+          "disabled",
+          "nonConstant"
+        ],
+        "description": "auto=vectorized 标记条目+名字带 [向量]/#vec 的条目；disabled=所有停用条目；nonConstant=启用的非常驻条目中关键词未命中的按向量补召回"
+      },
+      {
+        "key": "autoMarkTagged",
+        "label": "名字带 [向量]/#vec 的条目自动写入向量化标记",
+        "type": "toggle",
+        "defaultValue": true,
+        "description": "用 resources.update 把条目改成 compatibility.vectorized=true、constant=false；官方 APK 没有向量化触发时用它落盘，改版 APK 里可关"
+      },
+      {
+        "key": "embeddingProtocol",
+        "label": "向量化模型协议",
+        "type": "select",
+        "defaultValue": "openai",
+        "options": [
+          "openai",
+          "gemini",
+          "local"
+        ],
+        "description": "openai=兼容 /embeddings；gemini=batchEmbedContents；local=本地哈希向量（离线、零成本）"
+      },
+      {
+        "key": "embeddingUrl",
+        "label": "向量化模型接口地址",
+        "type": "text",
+        "defaultValue": "https://api.openai.com/v1/embeddings",
+        "description": "openai 填 /embeddings 完整 HTTPS URL；gemini 可填根地址或含 {model} 的模板；local 忽略"
+      },
+      {
+        "key": "embeddingKey",
+        "label": "向量化模型 API Key",
+        "type": "text",
+        "defaultValue": ""
+      },
+      {
+        "key": "embeddingModel",
+        "label": "向量化模型名，如 text-embedding-3-small / gemini-embedding-001",
+        "type": "text",
+        "defaultValue": "text-embedding-3-small"
+      },
+      {
+        "key": "embeddingDimensions",
+        "label": "向量维度（0=模型默认，local 默认 256）",
+        "type": "number",
+        "defaultValue": 0,
+        "min": 0,
+        "max": 4096
+      },
+      {
+        "key": "minSimilarity",
+        "label": "世界书最低余弦相似度 (0-1)",
+        "type": "number",
+        "defaultValue": 0.35,
+        "min": 0,
+        "max": 1
+      },
+      {
+        "key": "topK",
+        "label": "世界书向量召回条数",
+        "type": "number",
+        "defaultValue": 4,
+        "min": 1,
+        "max": 32
+      },
+      {
+        "key": "queryMessages",
+        "label": "参与检索的最近消息数",
+        "type": "number",
+        "defaultValue": 2,
+        "min": 0,
+        "max": 20
+      },
+      {
+        "key": "maxCharacters",
+        "label": "世界书本轮注入字数上限",
+        "type": "number",
+        "defaultValue": 2000,
+        "min": 0,
+        "max": 20000
+      },
+      {
+        "key": "keywordFallback",
+        "label": "关键词混合加分 + 无向量时关键词回退",
+        "type": "toggle",
+        "defaultValue": true
+      },
+      {
+        "key": "decisionEnabled",
+        "label": "启用决策模型",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "decisionMode",
+        "label": "决策模型来源",
+        "type": "select",
+        "defaultValue": "custom",
+        "options": [
+          "custom",
+          "host"
+        ],
+        "description": "custom=下方接口；host=宿主当前模型（generation.request）"
+      },
+      {
+        "key": "decisionUrl",
+        "label": "决策模型接口地址（/chat/completions 完整 HTTPS URL）",
+        "type": "text",
+        "defaultValue": ""
+      },
+      {
+        "key": "decisionKey",
+        "label": "决策模型 API Key",
+        "type": "text",
+        "defaultValue": ""
+      },
+      {
+        "key": "decisionModel",
+        "label": "决策模型名（host 模式忽略）",
+        "type": "text",
+        "defaultValue": ""
+      },
+      {
+        "key": "decisionMax",
+        "label": "决策模型最多选几条",
+        "type": "number",
+        "defaultValue": 4,
+        "min": 1,
+        "max": 16
+      },
+      {
+        "key": "decisionStandalone",
+        "label": "无向量时由决策模型直选世界书条目",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "decisionGate",
+        "label": "决策能力：检索门控（本轮要不要检索）",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "decisionRewrite",
+        "label": "决策能力：查询改写（对话→检索查询）",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "decisionExpand",
+        "label": "决策能力：关键词扩展（补充检索词）",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "decisionRerank",
+        "label": "决策能力：相关性重排（0-10 打分融合）",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "decisionConflict",
+        "label": "决策能力：冲突消解（丢弃矛盾条目）",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "decisionPresetRoute",
+        "label": "决策能力：预设片段路由（无向量也可直选）",
+        "type": "toggle",
+        "defaultValue": false
+      },
+      {
+        "key": "presetEnabled",
+        "label": "启用预设向量化（停用的预设块按语义注入）",
+        "type": "toggle",
+        "defaultValue": true
+      },
+      {
+        "key": "presetScope",
+        "label": "预设向量范围",
+        "type": "select",
+        "defaultValue": "disabled",
+        "options": [
+          "disabled",
+          "tag"
+        ],
+        "description": "disabled=所有停用的预设块；tag=仅名字带 [向量]/【向量】/#vec 的停用块"
+      },
+      {
+        "key": "presetTopK",
+        "label": "预设片段召回条数",
+        "type": "number",
+        "defaultValue": 3,
+        "min": 1,
+        "max": 32
+      },
+      {
+        "key": "presetMinSimilarity",
+        "label": "预设片段最低余弦相似度 (0-1)",
+        "type": "number",
+        "defaultValue": 0.4,
+        "min": 0,
+        "max": 1
+      },
+      {
+        "key": "presetMaxCharacters",
+        "label": "预设本轮注入字数上限",
+        "type": "number",
+        "defaultValue": 3000,
+        "min": 0,
+        "max": 20000
+      },
+      {
+        "key": "presetOrder",
+        "label": "预设片段注入 order",
+        "type": "number",
+        "defaultValue": 120,
+        "min": 0,
+        "max": 9999
+      },
+      {
+        "key": "presetDepth",
+        "label": "预设片段注入 depth（inChat 深度）",
+        "type": "number",
+        "defaultValue": 4,
+        "min": 0,
+        "max": 999
+      },
+      {
+        "key": "rebuildToken",
+        "label": "改值重建向量索引（随便填个新值）",
+        "type": "text",
+        "defaultValue": ""
+      }
+    ]
+  }
+}

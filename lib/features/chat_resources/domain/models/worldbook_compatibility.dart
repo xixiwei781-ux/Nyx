@@ -140,7 +140,6 @@ final class WorldbookEntryCompatibility {
       WorldbookUnsupportedStrategy.outlet,
     if (position == WorldbookExternalPosition.unknown)
       WorldbookUnsupportedStrategy.unknownPosition,
-    if (vectorized) WorldbookUnsupportedStrategy.vectorMatching,
     if (characterFilter) WorldbookUnsupportedStrategy.characterFilter,
     if (hasGenerationFilter && supportedGenerationModes.isEmpty)
       WorldbookUnsupportedStrategy.generationTypeFilter,

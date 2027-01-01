@@ -53,17 +53,43 @@ class WorldbookTriggerFields extends StatelessWidget {
         children: [
           Text(s.text('触发', 'Trigger'), style: Theme.of(context).textTheme.labelLarge),
           const SizedBox(height: 8),
-          NyxSegmentedControl<bool>(
+          NyxSegmentedControl<WorldbookTrigger>(
             segments: [
-              NyxSegment(value: false, label: s.text('关键词', 'Keywords')),
-              NyxSegment(value: true, label: s.text('常驻', 'Constant')),
+              NyxSegment(
+                value: WorldbookTrigger.keywords,
+                label: s.text('关键词', 'Keywords'),
+              ),
+              NyxSegment(
+                value: WorldbookTrigger.constant,
+                label: s.text('常驻', 'Constant'),
+              ),
+              NyxSegment(
+                value: WorldbookTrigger.vectorized,
+                label: s.text('向量化', 'Vectorized'),
+              ),
             ],
-            selected: chosen.constant,
-            onChanged: (value) =>
-                draft.choose((entry) => entry.copyWith(constant: value)),
+            selected: chosen.trigger,
+            onChanged: (value) => draft.choose(
+              (entry) => entry.copyWith(
+                constant: value == WorldbookTrigger.constant,
+                compatibility: entry.compatibility.copyWith(
+                  vectorized: value == WorldbookTrigger.vectorized,
+                ),
+              ),
+            ),
           ),
+          if (chosen.trigger == WorldbookTrigger.vectorized) ...[
+            const SizedBox(height: 10),
+            Text(
+              s.text(
+                '不按关键词扫描：由「向量化世界书」插件按语义相似度召回并注入；未安装或未启用该插件时不会注入。',
+                'Not matched by keywords: the Vectorized Worldbook plugin recalls and injects this entry by semantic similarity. Nothing is injected without that plugin.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           RevealedFields(
-            visible: !chosen.constant,
+            visible: chosen.trigger == WorldbookTrigger.keywords,
             child: Padding(
               padding: const EdgeInsets.only(top: 20),
               child: Column(

@@ -4,6 +4,7 @@
     "summary": "导入酒馆角色卡、预设、世界书、正则和快捷短语，导入与导出酒馆聊天记录。",
     "defaultEnabled": true,
     "previousDigests": [
+      "f159876ed081dba2926c5116107c1cb9f8b1b5681394f9647fbcef1d804d89f3",
       "89d2beec95bc4b64e0f99992077272f4ea8a5e0d09e905a65a0477ccb518bdef",
       "41b5b6bb6d12d0e77d92dfbae820c75ff7b61949cbbcd3162b5790a248d34b64",
       "30cb419a44300dda2d8e2d87f9812990fcbbbf1589bbb3210984b7cac543aa5b",
@@ -31,6 +32,7 @@
     "summary": "酒馆脚本与消息视图，提供持久变量、原始导入、正则和显示处理的公开 SDK 适配。",
     "defaultEnabled": true,
     "previousDigests": [
+      "13172ac0bd32deca544a63176071e685976a99e07640734249cd64acd7992591",
       "221ce92b4c6b8a888e4cfc1a0dc04e0c1493105d5c90df7cb1d6a00ae36544b8",
       "c8cc6a659aed82b34f578655e4f70ca6c3903830308b54a41bb372acd49a0d42",
       "894292e8f7a18e23221727f8cbc22463bf09fbeec116b36a0461616bfa4d1d08",
@@ -271,11 +273,17 @@
     "summary": "回复变量指令、规则导入与状态栏配置。",
     "defaultEnabled": true,
     "previousDigests": [
+      "82614ed326477aac68704d6b6735e84444fd839cfd72c900aa3f1eab720acd88",
       "a448a1ad6679e575a0d22e8585c2317de2828d043617fc6d29b21581ff88a833",
       "ed6644594a509c7ed5e914df32c97a064e273ff516351921a24a718cbdb313b0",
       "b966689fca88b396a4952ed67c7e6715af5a40d03596d23240ce630e9db27127",
       "41010e4e3c444454e44b3f630033a2e6c5b98e932dd4f62065779ccf8d391351",
       "e8caa2c049ed08954346f08a3d63725d614f3bd6df124d6a9b3cd4fa6923cf1a"
     ]
+  },
+  {
+    "id": "nyx-vector-worldbook",
+    "summary": "向量化世界书与预设：嵌入模型召回、决策模型门控/改写/重排/消解/路由。",
+    "defaultEnabled": true
   }
 ]
