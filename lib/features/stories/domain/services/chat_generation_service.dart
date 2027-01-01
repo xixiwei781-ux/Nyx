@@ -302,8 +302,9 @@ final class ChatManagedGeneration {
       case ChatReasoningDelta(text: final content):
         text = content;
         reasoning = true;
-      case ChatCompleted(:final reason):
-        if (!_hasText) {
+      case ChatCompleted(:final reason, :final toolCalls):
+        // 只有工具调用、没有正文的回复是合法的中间轮，不能按空回复失败处理。
+        if (!_hasText && toolCalls.isEmpty) {
           _fail(ChatFailureKind.emptyResponse);
           return;
         }
