@@ -1043,6 +1043,8 @@ class _TurnUsageLine extends StatelessWidget {
         PricingStore.instance,
       ]),
       builder: (context, _) {
+        ChatUsageLedger.instance.ensureLoaded();
+        PricingStore.instance.ensureLoaded();
         final call = ChatUsageLedger.instance.callForTurn(sessionId, turnId);
         if (call == null) return const SizedBox.shrink();
         final text = describeCallUsage(call, PricingStore.instance);

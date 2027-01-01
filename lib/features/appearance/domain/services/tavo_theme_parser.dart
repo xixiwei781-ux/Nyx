@@ -78,18 +78,20 @@ abstract final class TavoThemeParser {
       ['background-color', 'background'],
     );
 
-    // 判断明暗：优先 color-scheme，其次背景亮度。
-    final schemeText = '${vars['color-scheme'] ?? ''} ${json['color_scheme'] ?? ''}'
+    // 判断明暗：优先 color-scheme 声明，其次背景亮度。
+    final schemeMatch = RegExp(
+      r'color-scheme\s*:\s*([^;{}]+)',
+      caseSensitive: false,
+    ).firstMatch(css)?.group(1)?.toLowerCase() ?? '';
+    final schemeText = '$schemeMatch ${json['color_scheme'] ?? ''}'
         .toLowerCase();
+    final hasScheme = schemeText.contains('dark') || schemeText.contains('light');
     var light = schemeText.contains('light') && !schemeText.contains('dark');
     if (bg == null) {
-      final darkHint = schemeText.contains('dark');
-      light = !darkHint && false;
-      bg = darkHint ? 0xFF14171C : 0xFFF5F3EF;
-    } else {
-      if (!schemeText.contains('dark') && !schemeText.contains('light')) {
-        light = _luminance(bg) > 0.48;
-      }
+      light = hasScheme ? schemeText.contains('light') && !schemeText.contains('dark') : false;
+      bg = light ? 0xFFF5F3EF : 0xFF14171C;
+    } else if (!hasScheme) {
+      light = _luminance(bg) > 0.48;
     }
     final fallbackText = light ? 0xFF1A1C1F : 0xFFEDF1F6;
     var text =

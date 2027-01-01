@@ -131,13 +131,14 @@ final class ChatUsageLedger extends ChangeNotifier {
     return null;
   }
 
-  /// 记录一轮真实用量；同一 turn 的重新生成会覆盖旧记录。
-  void record({
+  /// 记录一轮真实用量；同一 turn 的重新生成会覆盖旧记录。先等待磁盘加载完成，避免覆盖历史记录。
+  Future<void> record({
     required String sessionId,
     required String turnId,
     required ChatUsageMetrics metrics,
-  }) {
+  }) async {
     if (sessionId.isEmpty || turnId.isEmpty || !metrics.reported) return;
+    await ensureLoaded();
     final calls = _bySession.putIfAbsent(sessionId, () => <ChatUsageCall>[]);
     final call = ChatUsageCall(
       turnId: turnId,
@@ -160,7 +161,7 @@ final class ChatUsageLedger extends ChangeNotifier {
       }
     }
     notifyListeners();
-    unawaited(_persist());
+    await _persist();
   }
 
   Future<void> reload() async {

@@ -1733,10 +1733,12 @@ final class ChatViewModel extends _ChatViewModelBase
             totalTokens: previous.totalTokens + metrics.totalTokens,
             reported: true,
           );
-    ledger.record(
-      sessionId: attempt.session.id,
-      turnId: turnId,
-      metrics: merged,
+    unawaited(
+      ledger.record(
+        sessionId: attempt.session.id,
+        turnId: turnId,
+        metrics: merged,
+      ),
     );
   }
 

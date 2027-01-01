@@ -29,6 +29,8 @@ class SessionUsageCard extends StatelessWidget {
         PricingStore.instance,
       ]),
       builder: (context, _) {
+        ChatUsageLedger.instance.ensureLoaded();
+        PricingStore.instance.ensureLoaded();
         final calls = ChatUsageLedger.instance.callsFor(sessionId);
         final summary = SessionUsageSummary.aggregate(
           calls,

@@ -241,9 +241,15 @@ final class AgentToolRegistry {
     if (cached != null && DateTime.now().difference(cached.at) < _mcpCacheTtl) {
       return cached.tools;
     }
-    final tools = await fetchMcpTools(server);
-    _mcpToolCache[key] = (at: DateTime.now(), tools: tools);
-    return tools;
+    try {
+      final tools = await fetchMcpTools(server);
+      _mcpToolCache[key] = (at: DateTime.now(), tools: tools);
+      return tools;
+    } catch (_) {
+      // 失败的服务器短时间内不再重试，避免每轮生成都被超时拖慢。
+      _mcpToolCache[key] = (at: DateTime.now(), tools: const []);
+      rethrow;
+    }
   }
 
   static List<String> _tokens(String query) {
