@@ -17,7 +17,9 @@ enum PluginCapability {
   networkRequest('network.request', '访问获批网络源'),
   tablesRead('tables.read', '读取会话表格'),
   tablesWrite('tables.write', '修改会话表格'),
-  commandsRegister('commands.register', '注册插件命令');
+  commandsRegister('commands.register', '注册插件命令'),
+  loregraphRead('loregraph.read', '读取资料库数据'),
+  loregraphWrite('loregraph.write', '导入与导出资料库');
 
   const PluginCapability(this.id, this.label);
   final String id;

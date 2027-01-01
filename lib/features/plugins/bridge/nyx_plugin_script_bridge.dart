@@ -34,6 +34,7 @@ part 'nyx_plugin_script_bridge_tools.dart';
 part 'nyx_plugin_script_bridge_conversation.dart';
 part 'nyx_plugin_script_bridge_shared_documents.dart';
 part 'nyx_plugin_script_bridge_imports.dart';
+part 'nyx_plugin_script_bridge_loregraph.dart';
 
 /// 每个脚本文档持有独立桥；dispose 不负责撤销调用方拥有的宿主。
 final class NyxPluginScriptBridge {
@@ -292,6 +293,9 @@ final class NyxPluginScriptBridge {
           return _toolOperation(operation, args);
         }
         if (operation.startsWith('plugins.')) return _peers(operation, args);
+        if (operation.startsWith('loregraph.')) {
+          return _loregraphOperation(operation, args);
+        }
         if (operation.startsWith('sharedDocuments.')) {
           return _sharedDocuments(operation, args);
         }

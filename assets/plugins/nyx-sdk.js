@@ -920,6 +920,27 @@ export function createNyxSdk(transport, legacyGeneration) {
       write(path, bytes, options = {}) { return call('files.write', {path, bytes, mimeType: options.mimeType}); },
       delete(path) { return call('files.delete', {path}); },
     },
+    loregraph: {
+      info() { return call('loregraph.info'); },
+      exportJson(options = {}) {
+        return call('loregraph.exportJson', {includeMemory: options.includeMemory !== false});
+      },
+      exportFile(options = {}) {
+        return call('loregraph.exportFile', {
+          suggestedName: typeof options.suggestedName === 'string' ? options.suggestedName : '',
+          includeMemory: options.includeMemory !== false,
+        });
+      },
+      importJson(json, options = {}) {
+        return call('loregraph.importJson', {
+          json: typeof json === 'string' ? json : String(json ?? ''),
+          mode: options.mode === 'replace' ? 'replace' : 'merge',
+        });
+      },
+      importFile(options = {}) {
+        return call('loregraph.importFile', {mode: options.mode === 'replace' ? 'replace' : 'merge'});
+      },
+    },
     network: {
       request(value) {
         const request = {...value};

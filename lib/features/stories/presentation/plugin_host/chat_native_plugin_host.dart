@@ -10,7 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nyx/core/diagnostics/nyx_perf_trace.dart';
 import 'package:nyx/core/platform/bounded_raster_image.dart';
 import 'package:nyx/core/platform/local_document_save.dart';
+import 'package:nyx/core/platform/local_documents.dart';
 import 'package:nyx/domain/services/text_token_counter.dart';
+import 'package:nyx/features/loregraph/data/lore_store.dart';
+import 'package:nyx/features/loregraph/domain/lore_models.dart';
+import 'package:nyx/features/loregraph/domain/services/lore_exchange.dart';
 import 'package:nyx/features/library/domain/models/character_card.dart';
 import 'package:nyx/features/library/domain/models/nyx_card_native_blueprint.dart';
 import 'package:nyx/features/library/domain/repositories/character_repository.dart';
@@ -190,6 +194,7 @@ final class ChatNativePluginHost extends _ChatNativePluginHostBase
         NyxPluginModelCatalogPorts,
         NyxPluginResourceBindingPorts,
         NyxPluginUserFilePorts,
+        NyxPluginLoregraphPorts,
         NyxPluginPackagePorts,
         NyxPluginButtonPorts,
         NyxPluginMacroRegistrationPorts,
@@ -365,6 +370,154 @@ final class ChatNativePluginHost extends _ChatNativePluginHostBase
   @override
   Future<bool> deleteUserFile(NyxPluginAccess access, String path) =>
       _hostDeleteUserFile(access, path);
+
+  // ---- 资料库导入导出端口（NyxPluginLoregraphPorts） ----
+
+  @override
+  bool get loregraphAvailable => true;
+
+  Future<LoreDocument> _loreDocumentSnapshot() async {
+    final store = LoreStore.instance;
+    await store.ensureLoaded();
+    return store.document;
+  }
+
+  @override
+  Future<Map<String, Object?>> loregraphInfo(NyxPluginAccess access) async {
+    final document = await _loreDocumentSnapshot();
+    return {'ok': true, ...LoreExchange.describe(document)};
+  }
+
+  @override
+  Future<Map<String, Object?>> loregraphExportJson(
+    NyxPluginAccess access, {
+    required bool includeMemory,
+  }) async {
+    try {
+      final document = await _loreDocumentSnapshot();
+      final text = LoreExchange.encode(document, includeMemory: includeMemory);
+      final info = LoreExchange.describe(document);
+      return {
+        'ok': true,
+        'json': text,
+        'bytes': utf8.encode(text).length,
+        'includeMemory': includeMemory,
+        'libraries': info['libraries'],
+        'nodes': info['nodes'],
+      };
+    } catch (_) {
+      return {'ok': false, 'error': '导出失败'};
+    }
+  }
+
+  @override
+  Future<Map<String, Object?>> loregraphExportFile(
+    NyxPluginAccess access, {
+    required String suggestedName,
+    required bool includeMemory,
+  }) async {
+    try {
+      final document = await _loreDocumentSnapshot();
+      final info = LoreExchange.describe(document);
+      final text = LoreExchange.encode(document, includeMemory: includeMemory);
+      final bytes = Uint8List.fromList(utf8.encode(text));
+      final fileName = _loreExportFileName(suggestedName);
+      final result = await saveLocalDocument(
+        suggestedName: fileName,
+        mimeType: 'application/json',
+        bytes: bytes,
+      );
+      if (result == LocalDocumentSaveResult.cancelled) {
+        return {'ok': true, 'cancelled': true};
+      }
+      return {
+        'ok': true,
+        'cancelled': false,
+        'fileName': fileName,
+        'bytes': bytes.length,
+        'includeMemory': includeMemory,
+        'libraries': info['libraries'],
+        'nodes': info['nodes'],
+        'banks': info['banks'],
+        'items': info['items'],
+      };
+    } on LocalDocumentSaveException catch (error) {
+      return {'ok': false, 'error': '保存失败（${error.issue.name}）'};
+    } catch (_) {
+      return {'ok': false, 'error': '导出失败'};
+    }
+  }
+
+  @override
+  Future<Map<String, Object?>> loregraphImportJson(
+    NyxPluginAccess access,
+    String json, {
+    required String mode,
+  }) async {
+    try {
+      final store = LoreStore.instance;
+      await store.ensureLoaded();
+      final result = LoreExchange.apply(
+        store.document,
+        json,
+        mode: LoreExchange.parseMode(mode),
+      );
+      final next = result.document;
+      await store.mutate((doc) {
+        doc.libraries
+          ..clear()
+          ..addAll(next.libraries);
+        doc.banks
+          ..clear()
+          ..addAll(next.banks);
+      });
+      return result.summary.toJson();
+    } on LoreExchangeException catch (error) {
+      return {'ok': false, 'error': error.message};
+    } catch (_) {
+      return {'ok': false, 'error': '导入失败'};
+    }
+  }
+
+  @override
+  Future<Map<String, Object?>> loregraphImportFile(
+    NyxPluginAccess access, {
+    required String mode,
+  }) async {
+    LocalFile? picked;
+    try {
+      picked = await pickLocalFile(
+        extensions: const ['json'],
+        maxBytes: LoreExchange.maxImportBytes,
+      );
+    } on LocalDocumentTooLarge {
+      return {'ok': false, 'error': '文件超过 8 MB 上限'};
+    } on LocalDocumentException catch (error) {
+      return {'ok': false, 'error': '文件选择失败（${error.issue.name}）'};
+    } catch (_) {
+      return {'ok': false, 'error': '文件选择失败'};
+    }
+    if (picked == null) return {'ok': true, 'cancelled': true};
+    final text = utf8.decode(picked.bytes, allowMalformed: true);
+    final result = await loregraphImportJson(access, text, mode: mode);
+    if (result['ok'] == true) {
+      return {...result, 'cancelled': false, 'fileName': picked.name};
+    }
+    return result;
+  }
+
+  static String _loreExportFileName(String suggestedName) {
+    final now = DateTime.now();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}${two(now.month)}${two(now.day)}-${two(now.hour)}${two(now.minute)}';
+    var base = suggestedName.trim().split(RegExp(r'[\\/]')).last;
+    base = base.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_');
+    if (base.trim().isEmpty) return 'nyx-loregraph-$stamp.json';
+    if (!base.toLowerCase().endsWith('.json')) base = '$base.json';
+    if (base.length > 80) base = '${base.substring(0, 71)}…json';
+    return base.replaceAll('…', '-');
+  }
 
   final ChatViewModel model;
   final String sessionId;

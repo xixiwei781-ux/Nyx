@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "abiVersion": 2,
+  "id": "nyx-loregraph-io",
+  "name": "资料库导入导出",
+  "version": "1.0.0",
+  "minAppVersion": "0.2.8",
+  "entry": "index.js",
+  "capabilities": [
+    "ui.render",
+    "loregraph.read",
+    "loregraph.write"
+  ],
+  "contributions": {
+    "sessionAutoStart": true,
+    "slots": [
+      "pluginSettings",
+      "chatAppBarActions",
+      "composerToolbar"
+    ],
+    "settingsSchema": [
+      {
+        "key": "includeMemory",
+        "label": "导出时包含每对话记忆库",
+        "type": "toggle",
+        "defaultValue": true,
+        "description": "开启后导出的 JSON 包含各对话的记忆库归档（banks）；关闭则只导出资料库（库、节点、边）。"
+      },
+      {
+        "key": "confirmReplace",
+        "label": "覆盖导入前二次确认",
+        "type": "toggle",
+        "defaultValue": true,
+        "description": "覆盖导入会清空现有资料库与每对话记忆库后写入导入内容（本地召回设置保留）。"
+      },
+      {
+        "key": "showComposerChip",
+        "label": "在输入框上方显示「资料库」按钮",
+        "type": "toggle",
+        "defaultValue": false,
+        "description": "开启后在聊天输入框上方的插件工具条显示快捷入口；关闭时仍可在聊天页顶部栏的图标打开。"
+      }
+    ]
+  }
+}

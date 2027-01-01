@@ -59,7 +59,12 @@ extension _ScriptExtensionDispatch on NyxPluginScriptBridge {
       onAction: callback == null
           ? null
           : (data) async {
-              await _callback(callback, {'contextData': data});
+              // UI 动作可能打开系统文件选择 / 另存对话框，给足用户操作时间。
+              await _callback(
+                callback,
+                {'contextData': data},
+                timeout: const Duration(minutes: 10),
+              );
             },
     );
     final registrationId = _installScriptRegistration('ui/$id', callback, () {

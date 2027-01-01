@@ -492,6 +492,10 @@ IconData pluginSlotIcon(
   'info' => Icons.info_outline,
   'settings' => Icons.settings_outlined,
   'star' => Icons.star_border,
+  'library' => Icons.menu_book_outlined,
+  'book' => Icons.book_outlined,
+  'download' => Icons.download_rounded,
+  'upload' => Icons.upload_rounded,
   _ => fallback,
 };
 

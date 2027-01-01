@@ -454,4 +454,56 @@ r'''{
     assetPath: 'assets/plugins/bundled/nyx-vector-worldbook.tpg',
     summary: r'''向量化世界书与预设：嵌入模型召回、决策模型门控/改写/重排/消解/路由。''',
   ),
+  BundledPluginEntry(
+    manifest: PluginManifestCodec.decode(utf8.encode(
+r'''{
+  "schemaVersion": 1,
+  "abiVersion": 2,
+  "id": "nyx-loregraph-io",
+  "name": "资料库导入导出",
+  "version": "1.0.0",
+  "minAppVersion": "0.2.8",
+  "entry": "index.js",
+  "capabilities": [
+    "ui.render",
+    "loregraph.read",
+    "loregraph.write"
+  ],
+  "contributions": {
+    "sessionAutoStart": true,
+    "slots": [
+      "pluginSettings",
+      "chatAppBarActions",
+      "composerToolbar"
+    ],
+    "settingsSchema": [
+      {
+        "key": "includeMemory",
+        "label": "导出时包含每对话记忆库",
+        "type": "toggle",
+        "defaultValue": true,
+        "description": "开启后导出的 JSON 包含各对话的记忆库归档（banks）；关闭则只导出资料库（库、节点、边）。"
+      },
+      {
+        "key": "confirmReplace",
+        "label": "覆盖导入前二次确认",
+        "type": "toggle",
+        "defaultValue": true,
+        "description": "覆盖导入会清空现有资料库与每对话记忆库后写入导入内容（本地召回设置保留）。"
+      },
+      {
+        "key": "showComposerChip",
+        "label": "在输入框上方显示「资料库」按钮",
+        "type": "toggle",
+        "defaultValue": false,
+        "description": "开启后在聊天输入框上方的插件工具条显示快捷入口；关闭时仍可在聊天页顶部栏的图标打开。"
+      }
+    ]
+  }
+}''',
+    )),
+    digest: '91f2b87fa3bd563e5d40bcf4c09716173f4be0693ac8c52cc2cdbebe774246e6',
+    assetPath: 'assets/plugins/bundled/nyx-loregraph-io.tpg',
+    summary: r'''资料库导入导出：在聊天页顶部栏一键把资料库与每对话记忆库导出为 JSON 文件，或从文件合并 / 覆盖导入。''',
+  ),
 ]);

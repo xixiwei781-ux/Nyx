@@ -285,5 +285,10 @@
     "id": "nyx-vector-worldbook",
     "summary": "向量化世界书与预设：嵌入模型召回、决策模型门控/改写/重排/消解/路由。",
     "defaultEnabled": true
+  },
+  {
+    "id": "nyx-loregraph-io",
+    "summary": "资料库导入导出：在聊天页顶部栏一键把资料库与每对话记忆库导出为 JSON 文件，或从文件合并 / 覆盖导入。",
+    "defaultEnabled": true
   }
 ]

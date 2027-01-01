@@ -47,6 +47,7 @@ part 'nyx_plugin_ports.dart';
 part 'nyx_plugin_events_variables.dart';
 part 'nyx_plugin_generation.dart';
 part 'nyx_plugin_surfaces.dart';
+part 'nyx_plugin_loregraph.dart';
 part 'nyx_plugin_runtime_registry.dart';
 
 final Object _requestCurrentZoneKey = Object();
@@ -137,6 +138,7 @@ final class NyxPluginHostContext {
       (text) => _write('chat.generate', () => ports.generate(access, text)),
     );
     resources = NyxPluginResources._(access, ports);
+    loregraph = NyxPluginLoregraph._(this, ports);
     personas = NyxPluginPersonas._(access, ports);
     characters = NyxPluginCharacters._(access, ports);
     models = NyxPluginModels._(access, ports);
@@ -229,6 +231,11 @@ final class NyxPluginHostContext {
       'resources.update': resourceOwner,
       'resources.replaceCollection':
           resourcesAvailable && _ports is NyxPluginResourceCollectionPorts,
+      'loregraph.info':
+          _ports is NyxPluginLoregraphPorts &&
+          (_ports as NyxPluginLoregraphPorts).loregraphAvailable,
+      'loregraph.export': _ports is NyxPluginLoregraphPorts,
+      'loregraph.import': _ports is NyxPluginLoregraphPorts,
       'sharedDocuments.list': _ports is NyxPluginSharedDocumentPorts,
       'sharedDocuments.replace': _ports is NyxPluginSharedDocumentPorts,
       'resources.delete': resourceOwner,
@@ -310,6 +317,7 @@ final class NyxPluginHostContext {
   late final NyxPluginSettings settings;
   late final NyxPluginUi ui;
   late final NyxPluginResources resources;
+  late final NyxPluginLoregraph loregraph;
   late final NyxPluginPersonas personas;
   late final NyxPluginCharacters characters;
   late final NyxPluginModels models;
