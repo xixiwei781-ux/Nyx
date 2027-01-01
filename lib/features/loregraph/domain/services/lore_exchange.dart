@@ -1,7 +1,7 @@
 // 资料库导入导出：生成带格式信封的 JSON、解析校验并按 merge / replace 合并库、节点、边与每对话记忆库。
 import 'dart:convert';
 
-import '../models/lore_models.dart';
+import '../lore_models.dart';
 
 enum LoreImportMode { merge, replace }
 
